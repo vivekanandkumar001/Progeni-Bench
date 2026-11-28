@@ -77,3 +77,36 @@ test('audio toolkit keeps generated SEO copy after mounting', async ({ page }) =
   expect(text).not.toContain('[object Object]');
   expect(text).not.toMatch(/[ÃÂ]/);
 });
+
+test('Avery 5160 Label Maker uses custom dropdowns and updates sheet preview', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/tools/labels/');
+  await expect(page.locator('body')).toHaveClass(/pro-tool-page/);
+  await expect(page.locator('.lbl-studio .st-select-trigger')).toHaveCount(14);
+
+  // Open template dropdown and switch to Avery L7160
+  await page.locator('#lb-tpl + .st-select .st-select-trigger').click();
+  await expect(page.locator('#lb-tpl + .st-select.open .st-select-panel')).toBeVisible();
+  await page.locator('#lb-tpl + .st-select .st-select-option', { hasText: 'Avery L7160' }).click();
+  await expect(page.locator('#lb-tpl')).toHaveValue('l7160');
+  await expect(page.locator('#lb-meta')).toContainText('Avery L7160');
+  await expect(page.locator('#lb-sheet-pill')).toHaveText('Avery L7160 · 21/sheet · A4');
+
+  // Open font dropdown and pick Georgia
+  await page.locator('#lb-font + .st-select .st-select-trigger').click();
+  await page.locator('#lb-font + .st-select .st-select-option', { hasText: 'Georgia' }).click();
+  await expect(page.locator('#lb-font')).toHaveValue('Georgia');
+
+  // Verify desktop studio fits inside viewport with zero scrollbars
+  const metrics = await page.evaluate(() => ({
+    gap: Math.round(document.querySelector('.lbl-stage .studio-canvas-viewport').getBoundingClientRect().top -
+      document.querySelector('.lbl-topbar').getBoundingClientRect().bottom),
+    scrollW: document.documentElement.scrollWidth,
+    clientW: document.documentElement.clientWidth,
+    scrollH: document.documentElement.scrollHeight,
+    innerH: window.innerHeight
+  }));
+  expect(metrics.gap).toBeLessThan(20);
+  expect(metrics.scrollW).toBeLessThanOrEqual(metrics.clientW + 1);
+  expect(metrics.scrollH).toBeLessThanOrEqual(metrics.innerH + 2);
+});

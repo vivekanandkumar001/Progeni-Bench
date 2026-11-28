@@ -472,7 +472,11 @@
     $("#st-svg").textContent = L.pages > 1 ? `SVG (page ${state.page + 1})` : "SVG die-line";
     const vp = $("#st-viewport");
     if (vp) vp.classList.toggle("can-scroll", state.zoom > 100);
-    $("#st-canvas").style.width = state.zoom + "%";
+    const stc = $("#st-canvas");
+    if (stc) {
+      stc.classList.toggle("is-fit", state.zoom === 100);
+      stc.style.width = state.zoom === 100 ? "auto" : state.zoom + "%";
+    }
     applyTransform();
   }
 
@@ -1146,6 +1150,120 @@ ${body.join("\n")}
     });
   }
 
+  function enhanceSelects(scope) {
+    if (!scope || !scope.querySelectorAll) return;
+    scope.querySelectorAll(".st-field select").forEach((native) => {
+      if (native.dataset.stEnhanced === "1" || native.closest(".st-select")) return;
+      native.dataset.stEnhanced = "1";
+      native.classList.add("st-select-native");
+      native.tabIndex = -1;
+
+      const wrap = document.createElement("div");
+      wrap.className = "st-select" + (native.disabled ? " st-select-disabled" : "");
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "st-select-trigger";
+      trigger.setAttribute("aria-haspopup", "listbox");
+      trigger.setAttribute("aria-expanded", "false");
+      const labelText = (native.closest("label")?.querySelector("span")?.textContent || native.getAttribute("aria-label") || "Option").trim();
+      trigger.setAttribute("aria-label", labelText);
+      trigger.innerHTML = `<span class="st-select-value"></span><svg class="st-select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+      const panel = document.createElement("div");
+      panel.className = "st-select-panel";
+      panel.role = "listbox";
+      panel.hidden = true;
+      wrap.appendChild(trigger);
+      wrap.appendChild(panel);
+      native.insertAdjacentElement("afterend", wrap);
+
+      const valueEl = trigger.querySelector(".st-select-value");
+      let activeIndex = -1;
+
+      const optionButtons = () => Array.from(panel.querySelectorAll(".st-select-option"));
+      const sync = () => {
+        wrap.classList.toggle("st-select-disabled", !!native.disabled);
+        trigger.disabled = !!native.disabled;
+        const opts = Array.from(native.options || []);
+        panel.innerHTML = "";
+        opts.forEach((opt, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "st-select-option";
+          btn.role = "option";
+          btn.dataset.value = opt.value;
+          btn.textContent = opt.textContent;
+          btn.setAttribute("aria-selected", opt.selected ? "true" : "false");
+          if (opt.selected) btn.classList.add("is-selected");
+          if (opt.disabled) { btn.disabled = true; btn.style.opacity = ".5"; }
+          btn.addEventListener("click", () => {
+            if (native.disabled || opt.disabled) return;
+            native.value = opt.value;
+            native.dispatchEvent(new Event("change", { bubbles: true }));
+            close();
+            trigger.focus();
+          });
+          panel.appendChild(btn);
+          if (opt.selected) activeIndex = i;
+        });
+        const selected = opts[native.selectedIndex] || opts[0];
+        valueEl.textContent = selected ? selected.textContent : "Select";
+      };
+
+      const setActive = (idx) => {
+        const buttons = optionButtons();
+        if (!buttons.length) return;
+        activeIndex = (idx + buttons.length) % buttons.length;
+        buttons.forEach((b, i) => b.classList.toggle("is-active", i === activeIndex));
+        buttons[activeIndex].scrollIntoView({ block: "nearest" });
+      };
+
+      const open = () => {
+        if (native.disabled || !panel.hidden) return;
+        panel.hidden = false;
+        wrap.classList.add("open");
+        trigger.setAttribute("aria-expanded", "true");
+        const buttons = optionButtons();
+        const selectedIdx = Math.max(0, buttons.findIndex(b => b.classList.contains("is-selected")));
+        setActive(selectedIdx);
+      };
+      const close = () => {
+        if (panel.hidden) return;
+        panel.hidden = true;
+        wrap.classList.remove("open");
+        trigger.setAttribute("aria-expanded", "false");
+      };
+
+      trigger.addEventListener("click", () => (panel.hidden ? open() : close()));
+      trigger.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          if (panel.hidden) open();
+          setActive(activeIndex + (e.key === "ArrowDown" ? 1 : -1));
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          if (panel.hidden) { open(); return; }
+          const btn = optionButtons()[activeIndex];
+          if (btn) btn.click();
+        } else if (e.key === "Escape") {
+          if (!panel.hidden) { e.preventDefault(); close(); }
+        } else if (e.key === "Tab") {
+          close();
+        }
+      });
+      panel.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setActive(activeIndex + (e.key === "ArrowDown" ? 1 : -1)); }
+        else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const btn = optionButtons()[activeIndex]; if (btn) btn.click(); }
+        else if (e.key === "Escape") { e.preventDefault(); close(); trigger.focus(); }
+        else if (e.key === "Tab") { close(); }
+      });
+
+      document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) close(); });
+      native.addEventListener("change", sync);
+      new MutationObserver(sync).observe(native, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "disabled"] });
+      sync();
+    });
+  }
+
   /* ---------- mount ---------- */
   function mount(container) {
     root = container;
@@ -1297,6 +1415,7 @@ ${body.join("\n")}
       <input type="file" id="st-import" accept=".json,application/json" hidden>`;
 
     syncControls();
+    enhanceSelects(root);
     bindControls();
     bindViewport();
     window.removeEventListener("keydown", onKeydown);

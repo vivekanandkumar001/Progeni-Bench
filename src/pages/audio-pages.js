@@ -23,6 +23,7 @@ const site = require('../config/site.config.js');
 const seo = require('../../scripts/seo.js');
 const C = require('../config/audio-tools.config.js');
 const chrome = require('../../scripts/site-chrome.js');
+const brand = require('../../scripts/brand.js');
 const icons = require('../core/icons.js');
 const seoCopy = require('../../scripts/seo-copy.js');
 
@@ -124,8 +125,8 @@ function shell(title, desc, canonicalUrl, body, opts) {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">${headExtras(title, desc, canonicalUrl, opts)}
-</head>
-<body><a class="skip-link" href="#app">Skip to main content</a>
+${opts.proWorkbench ? `  <link rel="stylesheet" href="${brand.toolStylesHref}">\n` : ''}</head>
+<body${opts.proWorkbench ? ' class="pro-tool-page pro-workbench pro-workbench-tool"' : ''}><a class="skip-link" href="#app">Skip to main content</a>
 ${chrome.siteHeader({ active: 'audio' })}
 
 <main id="app" class="container tk-page tk-page--audio" tabindex="-1">
@@ -138,10 +139,10 @@ ${chrome.siteFooter({
     <summary class="footer-directory-title">Audio tools by category</summary>
     <div class="category-blocks">
       ${C.CATEGORIES.map(cat => {
-        const tools = PUBLIC.filter(t => t.category === cat.id);
-        if (!tools.length) return '';
-        return `<div class="category-block"><h3>${esc(cat.name)}</h3><ul>${tools.map(t => `<li><a href="/audio/${esc(t.slug)}/">${icons.toolIcon('audio', t.slug, t.icon)} ${esc(t.name)}</a></li>`).join('')}</ul></div>`;
-      }).join('')}
+      const tools = PUBLIC.filter(t => t.category === cat.id);
+      if (!tools.length) return '';
+      return `<div class="category-block"><h3>${esc(cat.name)}</h3><ul>${tools.map(t => `<li><a href="/audio/${esc(t.slug)}/">${icons.toolIcon('audio', t.slug, t.icon)} ${esc(t.name)}</a></li>`).join('')}</ul></div>`;
+    }).join('')}
     </div>
   </details>`
   })}
@@ -149,6 +150,7 @@ ${chrome.siteFooter({
 <script src="/seo-copy.js"></script>
 <script src="/utils.js"></script>
 <script src="/icons.js"></script>
+<script src="/workbench.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
@@ -535,7 +537,7 @@ function generateHubHtml() {
 function generateStudioHtml() {
   const title = 'Audio Studio: local normalise, fade and MP3 export';
   const desc = 'Run a fixed local audio chain: normalise loudness, add a fade-in and export MP3. No uploads, no account and no cloud processing.';
-  return shell(title, desc, `${SITE_URL}/audio/studio/`, studioBody(), { schema: studioSchema() });
+  return shell(title, desc, `${SITE_URL}/audio/studio/`, studioBody(), { schema: studioSchema(), proWorkbench: true });
 }
 
 function generateToolHtml(tool) {
@@ -543,7 +545,8 @@ function generateToolHtml(tool) {
   const desc = seoCopy.forTool(tool, 'audio').seoDescription;
   return shell(title, desc, publicUrl(tool), toolBody(tool), {
     schema: toolSchema(tool),
-    noindex: tool.status === 'experimental'
+    noindex: tool.status === 'experimental',
+    proWorkbench: true
   });
 }
 

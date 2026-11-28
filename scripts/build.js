@@ -408,6 +408,10 @@ function getRelatedTools(currentTool) {
 function generateToolPageHtml(tool) {
   const title = getToolTitle(tool);
   const isPdfTranslator = tool.id === "pdf-translator";
+  const proToolPage = true;
+  const proWorkbench = true;
+  const genericTool = tool.id !== "labels";
+  const bodyClass = genericTool ? "pro-tool-page pro-workbench pro-workbench-tool" : "pro-tool-page pro-workbench";
   const canonicalUrl = `${SITE_URL}/tools/${tool.id}/`;
   const related = getRelatedTools(tool);
   const faq = tool.faq || [];
@@ -457,8 +461,8 @@ function generateToolPageHtml(tool) {
   <title>${title}</title>
   <meta name="description" content="${tool.seoDesc}">
 ${seo.headMeta({ title, description: tool.seoDesc, canonicalUrl, imageAlt: `${SITE_NAME} — ${tool.name}`, schema })}
-</head>
-<body><a class="skip-link" href="#app">Skip to main content</a>
+${proToolPage ? `  <link rel="stylesheet" href="${brand.toolStylesHref}">\n` : ''}</head>
+<body${bodyClass ? ` class="${bodyClass}"` : ''}><a class="skip-link" href="#app">Skip to main content</a>
 ${siteHeader({ active: 'home' })}
 
 <main id="app" class="container" tabindex="-1">
@@ -560,6 +564,7 @@ ${siteFooter()}
 <script src="/site.config.js"></script>
 <script src="/utils.js"></script>
 <script src="/icons.js"></script>
+<script src="/workbench.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
@@ -894,6 +899,7 @@ ${siteFooter()}
 <script src="/site.config.js"></script>
 <script src="/utils.js"></script>
 <script src="/icons.js"></script>
+<script src="/workbench.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

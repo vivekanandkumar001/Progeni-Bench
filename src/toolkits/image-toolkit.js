@@ -1993,11 +1993,11 @@
       for (let i = 0; i < data.length; i += 4) {
         let r = data[i], g = data[i + 1], b = data[i + 2];
         if (v.mode === "colour") {
-          r = clamp((r - 128) * contrast + 128); g = clamp((g - 128) * contrast + 128); b = clamp((b - 128) * contrast + 128);
+          r = clamp((r - 128) * contrast + 128, 0, 255); g = clamp((g - 128) * contrast + 128, 0, 255); b = clamp((b - 128) * contrast + 128, 0, 255);
         } else {
           let l = luma(r, g, b);
           l = (l - 128) * contrast + 128;
-          const out = v.mode === "binarize" ? (l >= threshold ? 255 : 0) : clamp(l);
+          const out = v.mode === "binarize" ? (l >= threshold ? 255 : 0) : clamp(l, 0, 255);
           r = g = b = out;
         }
         data[i] = r; data[i + 1] = g; data[i + 2] = b;
@@ -2619,10 +2619,17 @@
     urls.length = 0;
   }
   function unmount() {
-    if (!active) return;
-    revokeAll(active.urls || []);
-    if (active.onKey) document.removeEventListener("keydown", active.onKey);
-    active = null;
+    if (active) {
+      revokeAll(active.urls || []);
+      if (active.previewOrigUrl) URL.revokeObjectURL(active.previewOrigUrl);
+      if (active.previewCompUrl) URL.revokeObjectURL(active.previewCompUrl);
+      if (active.dlUrl) URL.revokeObjectURL(active.dlUrl);
+      if (active.previewTimer) clearTimeout(active.previewTimer);
+      if (active.onKey) document.removeEventListener("keydown", active.onKey);
+      if (active.cleanup) active.cleanup();
+      active = null;
+    }
+    if (typeof window !== "undefined" && window.ProWorkbench) window.ProWorkbench.unmount();
   }
   function statusLabel(status) {
     return ({ implemented: "Ready", experimental: "Experimental", deferred: "Deferred", unavailable: "Not available", blocked: "Blocked" })[status] || status;
@@ -2757,6 +2764,1904 @@
     if (desc) desc.setAttribute("content", copy ? copy.seoDescription : (tool.seoDescription || tool.summary || ""));
   }
 
+  function makeDemoBlob(kind) {
+    const dims = kind === "product" ? [1200, 1200] : kind === "ui" ? [1440, 900] : [1600, 1000];
+    const c = makeCanvas(dims[0], dims[1]);
+    const g = ctx2d(c, false);
+    if (kind === "product") {
+      const grad = g.createLinearGradient(0, 0, dims[0], dims[1]);
+      grad.addColorStop(0, "#f8fafc"); grad.addColorStop(1, "#e2e8f0");
+      g.fillStyle = grad; g.fillRect(0, 0, dims[0], dims[1]);
+      g.fillStyle = "#173fbd";
+      g.beginPath(); g.arc(600, 540, 290, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#ffffff";
+      g.beginPath(); g.arc(600, 540, 175, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0f172a"; g.font = "700 58px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText("STUDIO EDITION", 600, 960);
+      return blobFromCanvas(c, "image/png");
+    }
+    if (kind === "ui") {
+      g.fillStyle = "#eef3fa"; g.fillRect(0, 0, dims[0], dims[1]);
+      g.fillStyle = "#173fbd"; g.fillRect(0, 0, dims[0], 78);
+      g.fillStyle = "#ffffff";
+      g.fillRect(48, 120, 380, 720); g.fillRect(460, 120, 932, 720);
+      g.fillStyle = "#dbeafe"; g.fillRect(496, 160, 860, 240);
+      g.fillStyle = "#0f172a"; g.font = "700 44px system-ui, sans-serif";
+      g.fillText("Analytics Snapshot · 2026", 530, 290);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 ? "#e2e8f0" : "#f1f5f9";
+        g.fillRect(496, 440 + i * 62, 860, 44);
+      }
+      return blobFromCanvas(c, "image/png");
+    }
+    // Photo landscape with rich tonal gradients + fine textures
+    const sky = g.createLinearGradient(0, 0, 0, dims[1]);
+    sky.addColorStop(0, "#1d4ed8"); sky.addColorStop(0.5, "#60a5fa"); sky.addColorStop(0.75, "#f59e0b"); sky.addColorStop(1, "#1e293b");
+    g.fillStyle = sky; g.fillRect(0, 0, dims[0], dims[1]);
+    g.fillStyle = "rgba(255,255,255,0.85)";
+    g.beginPath(); g.arc(1180, 260, 95, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#1e3a8a";
+    g.beginPath(); g.moveTo(0, 780); g.lineTo(420, 420); g.lineTo(880, 760); g.lineTo(1280, 380); g.lineTo(1600, 720); g.lineTo(1600, 1000); g.lineTo(0, 1000); g.closePath(); g.fill();
+    g.fillStyle = "#0f172a";
+    g.beginPath(); g.moveTo(0, 840); g.lineTo(540, 560); g.lineTo(1060, 860); g.lineTo(1600, 620); g.lineTo(1600, 1000); g.lineTo(0, 1000); g.closePath(); g.fill();
+    return blobFromCanvas(c, "image/png");
+  }
+
+  async function quantizePngCanvas(canvas, colors) {
+    const gifenc = await loadVendor("gifenc");
+    const cx = ctx2d(canvas);
+    const img = cx.getImageData(0, 0, canvas.width, canvas.height);
+    const src = img.data;
+    const palette = gifenc.quantize(src, clamp(colors || 256, 16, 256), { format: "rgba4444" });
+    const index = gifenc.applyPalette(src, palette, "rgba4444");
+    const outCanvas = makeCanvas(canvas.width, canvas.height);
+    const ocx = ctx2d(outCanvas);
+    const outImg = ocx.createImageData(canvas.width, canvas.height);
+    const dst = outImg.data;
+    for (let i = 0, n = index.length; i < n; i++) {
+      const a = src[i * 4 + 3];
+      const o = i * 4;
+      if (a < 8) {
+        dst[o] = 0; dst[o + 1] = 0; dst[o + 2] = 0; dst[o + 3] = 0;
+      } else {
+        const c = palette[index[i]] || [0, 0, 0, 255];
+        dst[o] = c[0]; dst[o + 1] = c[1]; dst[o + 2] = c[2]; dst[o + 3] = a < 250 ? a : (c[3] == null ? 255 : c[3]);
+      }
+    }
+    ocx.putImageData(outImg, 0, 0);
+    return encodeCanvas(outCanvas, "png", 100, null);
+  }
+
+  async function renderSizedCanvas(p, tw, th, fitMode, bg) {
+    if (fitMode === "stretch") return drawToCanvas(p.drawable, tw, th, bg);
+    if (fitMode === "fill" || fitMode === "cover" || fitMode === "pad" || fitMode === "fit") {
+      const canvas = makeCanvas(tw, th);
+      const cx = ctx2d(canvas, !bg);
+      if (bg) { cx.fillStyle = bg; cx.fillRect(0, 0, tw, th); }
+      if (fitMode === "fill" || fitMode === "cover") {
+        const r = coverRect(p.width, p.height, tw, th);
+        cx.drawImage(p.drawable, r.x, r.y, r.width, r.height, 0, 0, tw, th);
+      } else {
+        const r = containRect(p.width, p.height, tw, th);
+        cx.drawImage(p.drawable, 0, 0, p.width, p.height, r.x, r.y, r.width, r.height);
+      }
+      return canvas;
+    }
+    return drawToCanvas(p.drawable, tw, th, bg);
+  }
+
+  async function getBlobDims(blob, fw, fh) {
+    if (typeof createImageBitmap === "function" && blob) {
+      try { const bm = await createImageBitmap(blob); const d = { w: bm.width, h: bm.height }; bm.close(); return d; } catch (_) {}
+    }
+    return { w: fw, h: fh };
+  }
+
+  async function processStudioPrepared(p, tool, opts, ctxAllInputs) {
+    const id = tool.id;
+    const sm = STUDIO_META[id] || {};
+    if (p) await decodePrepared(p);
+    let w = p ? p.width : 800, h = p ? p.height : 600;
+    let enc, fmt, noteDetail = "", keptOriginal = false, metaBefore = null, metaAfter = null, report = null;
+
+    if (id === "studio") {
+      fmt = normalizeFormat(opts.format) || "webp";
+      const maxW = Number(opts.maxWidth) || 0;
+      w = maxW > 0 ? Math.min(p.width, maxW) : p.width;
+      h = Math.max(1, Math.round(w * p.height / p.width));
+      let canvas;
+      if (opts.square) {
+        const side = Math.min(p.width, p.height);
+        const outSide = Math.max(1, Math.min(w, side));
+        const sx = (p.width - side) / 2, sy = (p.height - side) / 2;
+        canvas = makeCanvas(outSide, outSide);
+        const cx = ctx2d(canvas, fmt !== "jpeg");
+        if (fmt === "jpeg") { cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, outSide, outSide); }
+        cx.drawImage(p.drawable, sx, sy, side, side, 0, 0, outSide, outSide);
+        w = outSide; h = outSide;
+      } else {
+        canvas = drawToCanvas(p.drawable, w, h, fmt === "jpeg" ? "#ffffff" : null);
+      }
+      const wm = String(opts.watermark || "").trim();
+      if (wm) {
+        const cx = ctx2d(canvas);
+        const sz = Math.max(12, Math.round(canvas.width * 0.045));
+        cx.font = "700 " + sz + "px system-ui, sans-serif";
+        cx.textAlign = "right"; cx.textBaseline = "bottom"; cx.globalAlpha = 0.55;
+        cx.fillStyle = "#ffffff"; cx.strokeStyle = "rgba(0,0,0,.45)"; cx.lineWidth = Math.max(1, sz / 10);
+        cx.strokeText(wm, canvas.width - sz, canvas.height - sz);
+        cx.fillText(wm, canvas.width - sz, canvas.height - sz);
+        cx.globalAlpha = 1;
+      }
+      enc = await encodeCanvas(canvas, fmt, Number(opts.quality) || 82, fmt === "jpeg" ? "#ffffff" : null);
+      noteDetail = w + "×" + h + " · " + fmt.toUpperCase() + (fmt === "png" ? "" : " · Q" + (Number(opts.quality) || 82)) + (opts.square ? " · 1:1" : "");
+      return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p.bytes.length, metaBefore, metaAfter, report: null, exportOut: null, textOut: null };
+    }
+
+    if (sm.isEffect || sm.isDpi || sm.isGen) {
+      const fn = PROCESSORS[tool.handler];
+      const multi = Boolean(sm.multi);
+      const list = ctxAllInputs && multi && ctxAllInputs.length
+        ? ctxAllInputs
+        : (p ? [{ file: p.file || new File([p.bytes], p.name || "image." + extFor(p.format), { type: mimeFor(p.format) }), name: p.name }] : []);
+
+      // Graceful preview when multi-file combiner only has 1 file loaded so far
+      if (multi && (id === "collage" || id === "merge" || id === "compare" || id === "photo-signature") && list.length === 1 && p) {
+        const c = await sourceCanvas(p, p.width, p.height, null, null);
+        const encOne = await encodeCanvas(c, "png", 90, null);
+        return {
+          enc: encOne, w: p.width, h: p.height, fmt: "png",
+          noteDetail: "Add 1+ more image to combine (" + list.length + " loaded)",
+          keptOriginal: false, origBytes: p.bytes.length, metaBefore: null, metaAfter: null, report: null, exportOut: null, textOut: null
+        };
+      }
+
+      const res = await fn({ tool, values: opts, inputs: list, errors: [] });
+      if (res && res.errors && res.errors.length && !(res.outputs || []).length) {
+        throw new Error(res.errors[0].message || "Processing failed.");
+      }
+      const outs = (res && res.outputs) || [];
+      const repOut = outs.find(o => o.kind === "report");
+      if (repOut && repOut.text) { try { report = JSON.parse(repOut.text); } catch (_) {} }
+      const txtOut = outs.find(o => o.kind === "text");
+      const zipOut = outs.find(o => o.kind === "zip");
+      const docOut = outs.find(o => o.kind === "document");
+      const imgOut = outs.find(o => o.kind === "image");
+      const exportOut = docOut || zipOut || (txtOut && !imgOut ? txtOut : null) || imgOut || repOut || null;
+
+      if (imgOut && imgOut.blob) {
+        enc = { blob: imgOut.blob, format: imgOut.format || (p ? p.format : "png"), ext: extFor(imgOut.format || (p ? p.format : "png")), mime: imgOut.blob.type || mimeFor(imgOut.format || "png") };
+        const dims = await getBlobDims(enc.blob, p ? p.width : 800, p ? p.height : 600);
+        w = dims.w; h = dims.h; fmt = enc.format;
+        noteDetail = imgOut.note || (w + "×" + h + " · " + String(fmt).toUpperCase());
+      } else if (id === "favicon" && p) {
+        // Live multi-size favicon showcase canvas for preview stage
+        const sz = clamp(Number(opts.size) || 512, 64, 512);
+        const pad = clamp(Number(opts.padding) || 0, 0, 40) / 100;
+        const rad = clamp(Number(opts.radius) || 0, 0, 50) / 100;
+        const m = makeCanvas(sz, sz); const mx = ctx2d(m, false);
+        mx.fillStyle = opts.bg || "#ffffff"; mx.fillRect(0, 0, sz, sz);
+        const inn = Math.round(sz * (1 - pad * 2));
+        const r = containRect(p.width, p.height, inn, inn);
+        mx.save();
+        if (rad > 0) { roundRectPath(mx, (sz - inn) / 2, (sz - inn) / 2, inn, inn, inn * rad); mx.clip(); }
+        mx.drawImage(p.drawable, 0, 0, p.width, p.height, (sz - inn) / 2 + r.x, (sz - inn) / 2 + r.y, r.width, r.height);
+        mx.restore();
+        const pv = makeCanvas(640, 340); const px = ctx2d(pv, false);
+        px.fillStyle = "#f8fafc"; px.fillRect(0, 0, 640, 340);
+        px.drawImage(m, 44, 42, 220, 220);
+        px.drawImage(m, 300, 60, 128, 128);
+        px.drawImage(m, 458, 92, 64, 64);
+        px.drawImage(m, 550, 108, 32, 32);
+        px.fillStyle = "#475569"; px.font = "600 13px system-ui, sans-serif"; px.textAlign = "center";
+        px.fillText("App Icon", 154, 290); px.fillText("180px", 364, 212); px.fillText("48px", 490, 180); px.fillText("16/32px", 566, 165);
+        enc = await encodeCanvas(pv, "png", 92, null);
+        w = 640; h = 340; fmt = "png";
+        noteDetail = zipOut ? zipOut.note : "7 PNG sizes + favicon.ico";
+      } else if (id === "splitter" && p) {
+        // Live cut-line overlay preview showing row x col tiles
+        const rows = clamp(Number(opts.rows) || 2, 1, 20), cols = clamp(Number(opts.cols) || 2, 1, 20);
+        const cv = await sourceCanvas(p, p.width, p.height, null, null);
+        const cx = ctx2d(cv);
+        cx.strokeStyle = "#2563eb"; cx.lineWidth = Math.max(2, Math.round(Math.min(p.width, p.height) / 240));
+        cx.setLineDash([12, 8]);
+        for (let c = 1; c < cols; c++) { const x = Math.round(c * p.width / cols); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, p.height); cx.stroke(); }
+        for (let r = 1; r < rows; r++) { const y = Math.round(r * p.height / rows); cx.beginPath(); cx.moveTo(0, y); cx.lineTo(p.width, y); cx.stroke(); }
+        enc = await encodeCanvas(cv, "png", 88, null);
+        w = p.width; h = p.height; fmt = "png";
+        noteDetail = (zipOut && zipOut.note) || (rows + "×" + cols + " tiles ready in ZIP");
+      } else if (txtOut && /\.svg$/i.test(txtOut.name || "")) {
+        const svgBlob = txtOut.blob || new Blob([txtOut.text || ""], { type: "image/svg+xml" });
+        enc = { blob: svgBlob, format: "svg", ext: "svg", mime: "image/svg+xml" };
+        w = Number(opts.width) || (p ? p.width : 800);
+        h = Number(opts.height) || (p ? p.height : 600);
+        fmt = "svg";
+        noteDetail = txtOut.note || (formatBytes(svgBlob.size) + " SVG");
+      } else {
+        // Document (PDF), ZIP (batch-rename, srcset, gif-extract), Base64 encode, or JSON Inspector
+        const fileObj = list[0] ? list[0].file : null;
+        if (p) {
+          const cv = await sourceCanvas(p, p.width, p.height, null, null);
+          enc = await encodeCanvas(cv, "png", 88, null);
+          w = p.width; h = p.height; fmt = exportOut ? (exportOut.format || p.format) : p.format;
+        } else {
+          const blank = makeCanvas(640, 360); const bx = ctx2d(blank, false);
+          bx.fillStyle = "#f8fafc"; bx.fillRect(0, 0, 640, 360);
+          enc = await encodeCanvas(blank, "png", 90, null);
+          w = 640; h = 360; fmt = "png";
+        }
+        noteDetail = (docOut && docOut.note) || (zipOut && zipOut.note) || (txtOut && txtOut.note) || (repOut && repOut.note) ||
+          (report && report.detected && report.detected.dpi ? report.detected.dpi + " DPI detected" : "Inspection complete");
+      }
+      return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p ? p.bytes.length : enc.blob.size, metaBefore, metaAfter, report, exportOut, textOut: txtOut };
+    }
+
+    if (id === "resize") {
+      fmt = resolveFormat(p, opts.format, "png");
+      if (opts.resizeMode === "percent") {
+        const s = clamp(Number(opts.percent) || 50, 1, 400) / 100;
+        w = Math.max(1, Math.round(p.width * s));
+        h = Math.max(1, Math.round(p.height * s));
+      } else {
+        const bw = Number(opts.width) || 0, bh = Number(opts.height) || 0;
+        if (opts.lockAspect !== false) {
+          if (bw && bh) { const f = fitDimensions(p.width, p.height, bw, bh); w = f.width; h = f.height; }
+          else if (bw) { w = bw; h = Math.max(1, Math.round(bw * p.height / p.width)); }
+          else if (bh) { h = bh; w = Math.max(1, Math.round(bh * p.width / p.height)); }
+        } else {
+          w = bw || p.width; h = bh || p.height;
+        }
+      }
+      ensurePixelLimit(w, h);
+      const fit = opts.fit || "fit";
+      const bg = fit === "fill" ? (fmt === "jpeg" ? opts.background : null) : opts.background;
+      const canvas = await renderSizedCanvas(p, w, h, fit === "fit" && opts.lockAspect !== false ? "stretch" : fit, fmt === "jpeg" ? (opts.background || "#ffffff") : bg);
+      enc = await encodeCanvas(canvas, fmt, opts.quality, opts.background);
+      noteDetail = w + "×" + h + " · " + fmt.toUpperCase() + (fmt === "png" ? "" : " · Q" + (opts.quality || 82));
+      return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p.bytes.length, metaBefore, metaAfter };
+    }
+
+    if (id === "application-photo" || id === "social-resize") {
+      const presetMap = tool.presets || {};
+      const preset = presetMap[opts.preset];
+      w = Math.max(1, Math.round(Number(preset ? preset.w : opts.customWidth) || 350));
+      h = Math.max(1, Math.round(Number(preset ? preset.h : opts.customHeight) || 450));
+      ensurePixelLimit(w, h);
+      fmt = "jpeg";
+      const fitMode = opts.fit === "pad" ? "pad" : "cover";
+      const canvas = await renderSizedCanvas(p, w, h, fitMode, opts.background || "#ffffff");
+      const maxKb = Number(opts.maxKb) || 0;
+      if (maxKb > 0) {
+        const res = await targetEncode(canvas, "jpeg", maxKb * 1024, 35, opts.background || "#ffffff");
+        enc = res.enc;
+        noteDetail = w + "×" + h + " · Q" + res.quality + (res.met ? " (≤" + maxKb + " KB)" : " (closest)");
+      } else {
+        enc = await encodeCanvas(canvas, "jpeg", opts.quality || 85, opts.background || "#ffffff");
+        noteDetail = w + "×" + h + " · JPEG · Q" + (opts.quality || 85);
+      }
+      return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p.bytes.length, metaBefore, metaAfter };
+    }
+
+    if (id === "convert") {
+      fmt = normalizeFormat(opts.format) || "png";
+      const svgW = Number(opts.svgSize) || 0;
+      if (p.format === "svg" && svgW > 0) {
+        const f = fitDimensions(p.width, p.height, svgW, 0);
+        w = f.width; h = f.height;
+      }
+      ensurePixelLimit(w, h);
+      const needsBg = fmt === "jpeg" || fmt === "bmp";
+      const canvas = await sourceCanvas(p, w, h, null, needsBg ? (opts.background || "#ffffff") : null);
+      if (fmt === "png" && opts.smartPng && (Number(opts.quality) || 82) < 96) {
+        const colors = Math.round(clamp(16 + (((Number(opts.quality) || 82) - 20) / 75) * 240, 24, 256));
+        const qEnc = await quantizePngCanvas(canvas, colors);
+        const rawEnc = await encodeCanvas(canvas, "png", 100, null);
+        enc = qEnc.blob.size <= rawEnc.blob.size ? qEnc : rawEnc;
+        noteDetail = enc === qEnc ? ("Smart PNG · " + colors + "c") : "PNG · Lossless";
+      } else {
+        enc = await encodeCanvas(canvas, fmt, opts.quality, opts.background);
+        noteDetail = fmt.toUpperCase() + (fmt === "png" || fmt === "bmp" || fmt === "tiff" || fmt === "ico" ? "" : " · Q" + (opts.quality || 82));
+      }
+      return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p.bytes.length, metaBefore, metaAfter };
+    }
+
+    if (id === "strip-metadata") {
+      metaBefore = metadataSummary(p.bytes, p.name);
+      fmt = resolveFormat(p, opts.format, "jpeg");
+      const canvas = await sourceCanvas(p, w, h, null, fmt === "jpeg" ? (opts.background || "#ffffff") : null);
+      enc = await encodeCanvas(canvas, fmt, opts.quality, opts.background);
+      const outBytes = new Uint8Array(await enc.blob.arrayBuffer());
+      metaAfter = metadataSummary(outBytes, enc.ext);
+      metaAfter.exifRemoved = !hasJpegMarker(outBytes, 0xe1) && !metaAfter.hasExif;
+      noteDetail = fmt.toUpperCase() + " · EXIF & GPS Stripped";
+      return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p.bytes.length, metaBefore, metaAfter };
+    }
+
+    // Default: "compress" or "compress-to-size"
+    const maxW = Number(opts.maxWidth) || 0;
+    if (maxW > 0 && w > maxW) {
+      const f = fitDimensions(w, h, maxW, 0);
+      w = f.width; h = f.height;
+    }
+    const mode = id === "compress-to-size" ? "target" : (opts.mode || "quality");
+    fmt = resolveFormat(p, opts.format, "jpeg");
+    let canvas = await sourceCanvas(p, w, h, null, null);
+
+    if (mode === "target" && (Number(opts.targetKb) || 0) > 0) {
+      if (fmt === "png") fmt = "webp";
+      const targetBytes = Math.max(1024, (Number(opts.targetKb) || 100) * 1024);
+      const minQ = clamp(Number(opts.minQuality) || 24, 15, 90);
+      let res = await targetEncode(canvas, fmt, targetBytes, minQ, opts.background);
+      let attempts = 0;
+      while (!res.met && opts.allowDownscale !== false && attempts < 8) {
+        attempts++;
+        w = Math.max(48, Math.round(w * 0.88));
+        h = Math.max(48, Math.round(h * (w / (canvas.width || w))));
+        canvas = await sourceCanvas(p, w, h, null, null);
+        res = await targetEncode(canvas, fmt, targetBytes, minQ, opts.background);
+      }
+      enc = res.enc;
+      noteDetail = fmt.toUpperCase() + " · Q" + res.quality + (res.met ? " (target met)" : " (closest)");
+    } else if (fmt === "png" && opts.smartPng) {
+      const q = clamp(Number(opts.quality) || 82, 20, 100);
+      if (q >= 96) {
+        enc = await encodeCanvas(canvas, "png", 100, null);
+        noteDetail = "PNG · Lossless";
+      } else {
+        const colors = Math.round(clamp(16 + ((q - 20) / 75) * 240, 24, 256));
+        const qEnc = await quantizePngCanvas(canvas, colors);
+        const rawEnc = await encodeCanvas(canvas, "png", 100, null);
+        enc = qEnc.blob.size <= rawEnc.blob.size ? qEnc : rawEnc;
+        noteDetail = enc === qEnc ? ("PNG · " + colors + " colors") : "PNG · Lossless";
+      }
+    } else {
+      enc = await encodeCanvas(canvas, fmt, opts.quality, opts.background);
+      noteDetail = fmt.toUpperCase() + (fmt === "png" ? " · Lossless" : " · Q" + (opts.quality || 82));
+    }
+
+    if (opts.keepSmaller && enc.blob.size >= p.bytes.length && fmt === p.format && w === p.width) {
+      const origMime = p.mime || ("image/" + (p.format === "jpeg" ? "jpeg" : p.format));
+      enc = { blob: new Blob([p.bytes], { type: origMime }), format: p.format, ext: extFor(p.format), mime: origMime };
+      noteDetail = fmt.toUpperCase() + " · Kept smaller original";
+      keptOriginal = true;
+    }
+
+    return { enc, w, h, fmt, noteDetail, keptOriginal, origBytes: p.bytes.length, metaBefore, metaAfter };
+  }
+
+  const IMAGE_STUDIO_IDS = new Set([
+    "compress", "compress-to-size", "resize", "convert",
+    "application-photo", "social-resize", "strip-metadata",
+    "crop", "transform", "adjust", "blur-redact", "border-padding",
+    "watermark", "scan-cleanup", "product-shadow", "meme", "dpi",
+    "image-to-pdf", "base64", "annotate", "collage", "splitter",
+    "merge", "compare", "metadata-viewer", "image-hash", "duplicate-finder",
+    "palette", "favicon", "og-image", "qr-code", "qr-decode",
+    "barcode", "svg-optimizer", "placeholder", "srcset", "gif-studio",
+    "sprite-sheet", "batch-rename", "inspection", "recovery", "photo-signature"
+  ]);
+
+  const STUDIO_META = {
+    studio: { brand: "Image Studio", runLabel: "Run Recipe", tab1: "Recipe", suffix: "-studio", hasRace: true },
+    compress: { brand: "Image Compressor", runLabel: "Download Compressed", tab1: "Compress", suffix: "-min", hasRace: true },
+    "compress-to-size": { brand: "Target Size Compressor", runLabel: "Download Compressed", tab1: "Target KB", suffix: "", hasRace: true },
+    resize: { brand: "Resize Image", runLabel: "Download Resized", tab1: "Resize", suffix: "", hasRace: true },
+    convert: { brand: "Image Converter", runLabel: "Download Converted", tab1: "Convert", suffix: "", hasRace: true },
+    "application-photo": { brand: "Application Photo", runLabel: "Download Photo", tab1: "Photo Fit", suffix: "-preset", hasRace: false },
+    "social-resize": { brand: "Social Media Sizes", runLabel: "Download Sized", tab1: "Platform", suffix: "-social", hasRace: false },
+    "strip-metadata": { brand: "EXIF & GPS Remover", runLabel: "Download Clean", tab1: "Privacy", suffix: "-clean", hasRace: false },
+    crop: { brand: "Crop Image", runLabel: "Download Cropped", tab1: "Crop", suffix: "-crop", hasRace: false, isEffect: true },
+    transform: { brand: "Rotate & Flip", runLabel: "Download Rotated", tab1: "Transform", suffix: "-rot", hasRace: false, isEffect: true },
+    adjust: { brand: "Colour Adjustments", runLabel: "Download Adjusted", tab1: "Colour", suffix: "-adj", hasRace: false, isEffect: true },
+    "blur-redact": { brand: "Blur & Redact", runLabel: "Download Redacted", tab1: "Redact", suffix: "-blur", hasRace: false, isEffect: true },
+    "border-padding": { brand: "Border & Padding", runLabel: "Download Framed", tab1: "Frame", suffix: "-frame", hasRace: false, isEffect: true },
+    watermark: { brand: "Visible Watermark", runLabel: "Download Marked", tab1: "Watermark", suffix: "-wm", hasRace: false, isEffect: true },
+    "scan-cleanup": { brand: "Scan Cleanup", runLabel: "Download Scan", tab1: "Scan Fix", suffix: "-scan", hasRace: false, isEffect: true },
+    "product-shadow": { brand: "Product Shadow", runLabel: "Download Product", tab1: "Shadow", suffix: "-shadow", hasRace: false, isEffect: true },
+    meme: { brand: "Meme Generator", runLabel: "Download Meme", tab1: "Captions", suffix: "-meme", hasRace: false, isEffect: true },
+    dpi: { brand: "DPI Inspector", runLabel: "Download Copy", tab1: "DPI / PPI", suffix: "-dpi", hasRace: false, isDpi: true },
+    "image-to-pdf": { brand: "Image to PDF", runLabel: "Download PDF", tab1: "PDF Layout", suffix: "", hasRace: false, isEffect: true, multi: true, isReportCard: true },
+    base64: { brand: "Base64 & Data URI", runLabel: "Download Output", tab1: "Encode/Decode", suffix: "", hasRace: false, isEffect: true, allowEmpty: true, isReportCard: true },
+    annotate: { brand: "Text & Captions", runLabel: "Download Annotated", tab1: "Caption", suffix: "-text", hasRace: false, isEffect: true },
+    collage: { brand: "Collage Maker", runLabel: "Download Collage", tab1: "Grid", suffix: "", hasRace: false, isEffect: true, multi: true },
+    splitter: { brand: "Image Splitter", runLabel: "Download Tiles ZIP", tab1: "Split Grid", suffix: "-tiles", hasRace: false, isEffect: true },
+    merge: { brand: "Side-by-Side Merge", runLabel: "Download Merged", tab1: "Merge", suffix: "", hasRace: false, isEffect: true, multi: true },
+    compare: { brand: "Image Compare", runLabel: "Download Report", tab1: "Compare", suffix: "", hasRace: false, isEffect: true, multi: true, isReportCard: true },
+    "metadata-viewer": { brand: "EXIF & Metadata", runLabel: "Download JSON", tab1: "Inspect", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    "image-hash": { brand: "Image Hash", runLabel: "Download Hashes", tab1: "Hash", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    "duplicate-finder": { brand: "Duplicate Finder", runLabel: "Download Report", tab1: "Duplicates", suffix: "", hasRace: false, isEffect: true, multi: true, isReportCard: true },
+    palette: { brand: "Colour Palette", runLabel: "Download Swatches", tab1: "Palette", suffix: "-swatches", hasRace: false, isEffect: true, isReportCard: true },
+    favicon: { brand: "Favicon Generator", runLabel: "Download Favicon ZIP", tab1: "Favicon", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    "og-image": { brand: "OG Social Card", runLabel: "Download OG PNG", tab1: "OG Card", suffix: "-og", hasRace: false, isEffect: true },
+    "qr-code": { brand: "QR Code Generator", runLabel: "Download QR PNG", tab1: "QR Data", suffix: "", hasRace: false, isGen: true, allowEmpty: true },
+    "qr-decode": { brand: "QR Code Reader", runLabel: "Download JSON", tab1: "Decode", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    barcode: { brand: "Barcode Generator", runLabel: "Download Barcode", tab1: "Barcode", suffix: "", hasRace: false, isGen: true, allowEmpty: true },
+    "svg-optimizer": { brand: "SVG Optimiser", runLabel: "Download Clean SVG", tab1: "SVG Clean", suffix: "-clean", hasRace: false, isEffect: true, isReportCard: true },
+    placeholder: { brand: "Image Placeholder", runLabel: "Download Placeholder", tab1: "Placeholder", suffix: "", hasRace: false, isGen: true, allowEmpty: true },
+    srcset: { brand: "Responsive srcset", runLabel: "Download srcset ZIP", tab1: "srcset", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    "gif-studio": { brand: "GIF Studio", runLabel: "Download GIF / ZIP", tab1: "GIF Studio", suffix: "", hasRace: false, isEffect: true, multi: true },
+    "sprite-sheet": { brand: "Sprite Sheet", runLabel: "Download Sprite PNG", tab1: "Sprite Grid", suffix: "", hasRace: false, isEffect: true, multi: true, isReportCard: true },
+    "batch-rename": { brand: "Batch Rename", runLabel: "Download Renamed ZIP", tab1: "Naming", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    inspection: { brand: "Image Diagnostics", runLabel: "Download JSON", tab1: "Diagnose", suffix: "", hasRace: false, isEffect: true, isReportCard: true },
+    recovery: { brand: "Corruption Recovery", runLabel: "Download Recovered", tab1: "Recover", suffix: "-recovered", hasRace: false, isEffect: true, isReportCard: true },
+    "photo-signature": { brand: "Photo & Signature", runLabel: "Download Combined", tab1: "Layout", suffix: "", hasRace: false, isEffect: true, multi: true }
+  };
+
+  const STUDIO_PRESETS = {
+    studio: [
+      { id: "webp", name: "Web Fast 1600px", tag: "WebP", sub: "Max 1600px · WebP Q82", values: { format: "webp", maxWidth: 1600, quality: 82, square: false, watermark: "" } },
+      { id: "sq", name: "Square Avatar", tag: "1:1", sub: "1024×1024 centred square crop", values: { format: "webp", maxWidth: 1024, quality: 86, square: true, watermark: "" } },
+      { id: "jpg", name: "JPEG Portable", tag: "JPEG", sub: "Universal compatibility Q85", values: { format: "jpeg", maxWidth: 1920, quality: 85, square: false, watermark: "" } },
+      { id: "proof", name: "Watermarked Proof", tag: "Proof", sub: "1280px with proof watermark", values: { format: "jpeg", maxWidth: 1280, quality: 78, square: false, watermark: "© Bench Proof" } }
+    ],
+    crop: [
+      { id: "sq", name: "Square 1:1", tag: "1:1", sub: "Centred square photo crop", values: { ratio: "1:1", shape: "rect", x: 0, y: 0, w: 100, h: 100 } },
+      { id: "circle", name: "Circle Avatar", tag: "PNG", sub: "Transparent circular cutout", values: { ratio: "1:1", shape: "circle", format: "png", x: 0, y: 0, w: 100, h: 100 } },
+      { id: "port", name: "Portrait 4:5", tag: "4:5", sub: "Instagram vertical frame", values: { ratio: "4:5", shape: "rect", x: 0, y: 0, w: 100, h: 100 } },
+      { id: "wide", name: "Widescreen 16:9", tag: "16:9", sub: "YouTube & HD aspect", values: { ratio: "16:9", shape: "rect", x: 0, y: 0, w: 100, h: 100 } }
+    ],
+    transform: [
+      { id: "cw90", name: "Rotate 90° CW", tag: "90°", sub: "Quarter turn clockwise", values: { rotate: "90", angle: 0, flipH: false, flipV: false } },
+      { id: "ccw90", name: "Rotate 90° CCW", tag: "270°", sub: "Quarter turn counter-CW", values: { rotate: "270", angle: 0, flipH: false, flipV: false } },
+      { id: "flipH", name: "Mirror Horizontal", tag: "Flip H", sub: "Flip left-to-right", values: { rotate: "0", angle: 0, flipH: true, flipV: false } },
+      { id: "flipV", name: "Flip Vertical", tag: "Flip V", sub: "Upside-down reflection", values: { rotate: "0", angle: 0, flipH: false, flipV: true } }
+    ],
+    adjust: [
+      { id: "vivid", name: "Vivid Boost", tag: "+25%", sub: "Contrast & saturation pop", values: { brightness: 106, contrast: 120, saturation: 125, hue: 0, grayscale: false, sepia: false, invert: false } },
+      { id: "bw", name: "Crisp B&W", tag: "B&W", sub: "High-contrast monochrome", values: { brightness: 102, contrast: 122, saturation: 100, grayscale: true, sepia: false, invert: false } },
+      { id: "warm", name: "Warm Vintage", tag: "Sepia", sub: "Soft warm sepia tone", values: { brightness: 105, contrast: 98, saturation: 92, grayscale: false, sepia: true, invert: false } },
+      { id: "bright", name: "Shadow Lift", tag: "Bright", sub: "Brighten underexposed shot", values: { brightness: 124, contrast: 104, saturation: 105, grayscale: false, sepia: false, invert: false } }
+    ],
+    "blur-redact": [
+      { id: "soft", name: "Gaussian Blur", tag: "Blur", sub: "Hide centre face / ID", values: { mode: "blur", x: 20, y: 20, w: 60, h: 40, strength: 16 } },
+      { id: "pix", name: "Heavy Pixelate", tag: "Mosaic", sub: "Clean censor blocks", values: { mode: "pixelate", x: 15, y: 25, w: 70, h: 40, strength: 18 } },
+      { id: "solid", name: "Solid Blackout", tag: "Block", sub: "Permanent black redaction", values: { mode: "solid", color: "#000000", x: 15, y: 30, w: 70, h: 30 } },
+      { id: "bar", name: "Plate Strip", tag: "Strip", sub: "Narrow horizontal censor", values: { mode: "blur", x: 25, y: 42, w: 50, h: 16, strength: 22 } }
+    ],
+    "border-padding": [
+      { id: "clean", name: "Gallery Mat", tag: "40 px", sub: "White frame + crisp border", values: { padding: 48, border: 2, borderColor: "#cbd5e1", radius: 8, bgColor: "#ffffff", gradient: false, shadow: true } },
+      { id: "grad", name: "Blue Gradient", tag: "Card", sub: "Soft blue gradient backdrop", values: { padding: 56, border: 0, radius: 20, bgColor: "#eff6ff", bgColor2: "#bfdbfe", gradient: true, shadow: true } },
+      { id: "dark", name: "Dark Showcase", tag: "Dark", sub: "Slate dark stage frame", values: { padding: 48, border: 1, borderColor: "#334155", radius: 14, bgColor: "#0f172a", gradient: false, shadow: true } },
+      { id: "tight", name: "Thin Border", tag: "4 px", sub: "Tight 4px outline frame", values: { padding: 12, border: 4, borderColor: "#111827", radius: 0, bgColor: "#ffffff", gradient: false, shadow: false } }
+    ],
+    watermark: [
+      { id: "center", name: "Diagonal Stamp", tag: "-30°", sub: "45% opacity across centre", values: { position: "center", opacity: 45, size: 6, angle: -30, color: "#ffffff" } },
+      { id: "tile", name: "Full Tiled Proof", tag: "Tiled", sub: "Repeats across entire photo", values: { position: "tile", opacity: 32, size: 4, angle: -30, color: "#ffffff" } },
+      { id: "corner", name: "Bottom-Right", tag: "Corner", sub: "Subtle upright corner credit", values: { position: "bottom-right", opacity: 70, size: 3.5, angle: 0, color: "#ffffff" } },
+      { id: "darkink", name: "Dark Proof Ink", tag: "Dark", sub: "For bright white documents", values: { position: "tile", opacity: 25, size: 4.5, angle: -25, color: "#0f172a" } }
+    ],
+    "scan-cleanup": [
+      { id: "gray", name: "Grayscale Scan", tag: "Doc", sub: "Clean readable grayscale", values: { mode: "grayscale", contrast: 140, threshold: 165, deskew: 0 } },
+      { id: "bin", name: "Crisp B&W Ink", tag: "B&W", sub: "Pure white paper, black text", values: { mode: "binarize", contrast: 155, threshold: 168, deskew: 0 } },
+      { id: "soft", name: "Colour Cleanup", tag: "Colour", sub: "Keep stamps/signatures colour", values: { mode: "colour", contrast: 135, threshold: 160, deskew: 0 } },
+      { id: "straight", name: "Auto Deskew -1.5°", tag: "Deskew", sub: "Straighten + clean contrast", values: { mode: "grayscale", contrast: 145, deskew: -1.5 } }
+    ],
+    "product-shadow": [
+      { id: "studio", name: "Soft Light Float", tag: "80 px", sub: "Subtle e-commerce card", values: { padding: 80, bg: "#f8fafc", shadowBlur: 42, shadowOpacity: 28, radius: 18 } },
+      { id: "pure", name: "Pure White", tag: "Amazon", sub: "Bright #FFFFFF backdrop", values: { padding: 72, bg: "#ffffff", shadowBlur: 34, shadowOpacity: 22, radius: 12 } },
+      { id: "deep", name: "Deep Product Card", tag: "Bold", sub: "Deeper drop shadow depth", values: { padding: 96, bg: "#eef2f6", shadowBlur: 56, shadowOpacity: 42, radius: 22 } },
+      { id: "tight", name: "Tight Rounded", tag: "Tight", sub: "Minimal margin + 24px corners", values: { padding: 36, bg: "#ffffff", shadowBlur: 24, shadowOpacity: 24, radius: 24 } }
+    ],
+    meme: [
+      { id: "classic", name: "Classic Impact", tag: "Top+Btm", sub: "White uppercase + thick stroke", values: { size: 8, color: "#ffffff", stroke: "#000000", uppercase: true } },
+      { id: "big", name: "Bold Headline", tag: "Large", sub: "Bigger 11% caption text", values: { size: 11, color: "#ffffff", stroke: "#000000", uppercase: true } },
+      { id: "yellow", name: "Yellow Subtitle", tag: "Gold", sub: "Classic gold meme tint", values: { size: 8.5, color: "#facc15", stroke: "#000000", uppercase: true } },
+      { id: "clean", name: "Mixed Case", tag: "Aa", sub: "Natural capitalization", values: { size: 7.5, color: "#ffffff", stroke: "#111827", uppercase: false } }
+    ]
+  };
+
+  function compactFieldHtml(opt, idx) {
+    const id = "itk-opt-" + idx;
+    const key = esc(opt.key);
+    const show = opt.showIf ? ' data-show="' + esc(opt.showIf.key) + ":" + esc((opt.showIf.value || []).join("|")) + '"' : "";
+    if (opt.type === "checkbox") {
+      return '<label class="lbl-chk cmp-compact-chk"' + show + '><input id="' + id + '" type="checkbox" data-opt="' + key + '"' + (opt.value ? " checked" : "") + "><span>" + esc(opt.label) + "</span></label>";
+    }
+    if (opt.type === "select") {
+      return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><select id="' + id + '" data-opt="' + key + '">' +
+        (opt.options || []).map(o => '<option value="' + esc(o.value) + '"' + (String(o.value) === String(opt.value) ? " selected" : "") + ">" + esc(o.label) + "</option>").join("") +
+        "</select></label>";
+    }
+    if (opt.type === "range") {
+      return '<label class="st-field cmp-range-field"' + show + '><span class="cmp-range-top"><em>' + esc(opt.label) + '</em><output id="' + id + '-out" for="' + id + '">' + esc(opt.value) + "</output></span>" +
+        '<input id="' + id + '" type="range" data-opt="' + key + '" min="' + opt.min + '" max="' + opt.max + '" step="' + (opt.step || 1) + '" value="' + esc(opt.value) + '"></label>';
+    }
+    if (opt.type === "color") {
+      return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><span class="lbl-color-pill cmp-color-field"><input id="' + id + '" type="color" data-opt="' + key + '" value="' + esc(opt.value) + '"><code class="lbl-color-hex">' + esc(String(opt.value).toUpperCase()) + "</code></span></label>";
+    }
+    if (opt.type === "textarea") {
+      return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><textarea id="' + id + '" data-opt="' + key + '" rows="2">' + esc(opt.value) + "</textarea></label>";
+    }
+    return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><input id="' + id + '" type="' + (opt.type === "number" ? "number" : "text") + '" data-opt="' + key + '" value="' + esc(opt.value) + '"' +
+      (opt.min != null ? ' min="' + opt.min + '"' : "") + (opt.max != null ? ' max="' + opt.max + '"' : "") + (opt.step != null ? ' step="' + opt.step + '"' : "") + "></label>";
+  }
+
+  function renderCompactOptionSections(tool, colorRowHtml) {
+    const all = (tool.options || []).map((o, idx) => ({ opt: o, idx }));
+    const outKeys = new Set(["format", "quality", "background"]);
+    const primary = all.filter(x => !outKeys.has(x.opt.key));
+    const output = all.filter(x => outKeys.has(x.opt.key));
+
+    const packRows = items => {
+      const html = [];
+      let chks = [], pair = [];
+      const flushChks = () => { if (chks.length) { html.push('<div class="cmp-chk-row">' + chks.join("") + "</div>"); chks = []; } };
+      const flushPair = () => {
+        if (!pair.length) return;
+        html.push(pair.length === 2 ? ('<div class="cmp-two-col">' + pair[0] + pair[1] + "</div>") : pair[0]);
+        pair = [];
+      };
+      items.forEach(({ opt, idx }) => {
+        const f = compactFieldHtml(opt, idx);
+        if (opt.type === "checkbox") { flushPair(); chks.push(f); }
+        else if (opt.type === "text" || opt.type === "textarea") { flushChks(); flushPair(); html.push(f); }
+        else { flushChks(); pair.push(f); if (pair.length === 2) flushPair(); }
+      });
+      flushPair(); flushChks();
+      return html.join("");
+    };
+
+    const s1Empty = (tool.options || []).length === 0
+      ? '<p class="lbl-note">No parameters needed — drop files below to run instant local analysis.</p>'
+      : "";
+    let s1 = '<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">' + esc(tool.name) + " Controls</span></div>" + s1Empty + packRows(primary);
+    if (tool.id === "dpi") {
+      s1 += '<div class="cmp-q-pills" role="group" aria-label="Quick DPI targets">' +
+        '<button type="button" class="lbl-chip" data-dpi="72">72 DPI</button>' +
+        '<button type="button" class="lbl-chip" data-dpi="150">150 DPI</button>' +
+        '<button type="button" class="lbl-chip active" data-dpi="300">300 DPI</button>' +
+        '<button type="button" class="lbl-chip" data-dpi="600">600 DPI</button>' +
+      "</div>";
+    }
+    s1 += "</div>";
+    let s2 = "";
+    if (output.length) {
+      s2 = '<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">Output &amp; Quality</span></div>' + packRows(output);
+      if (output.some(x => x.opt.key === "background")) s2 += colorRowHtml.replace('id="itk-opt-3"', 'id="cmp-swatch-proxy" hidden');
+      s2 += "</div>";
+    }
+    return s1 + s2;
+  }
+
+  function mountImageStudioPro(tool, app) {
+    const sm = STUDIO_META[tool.id] || STUDIO_META.compress;
+    const isCompress = tool.id === "compress" || tool.id === "compress-to-size";
+    const isResize = tool.id === "resize";
+    const isConvert = tool.id === "convert";
+    const isPresetCrop = tool.id === "application-photo" || tool.id === "social-resize";
+    const isPrivacy = tool.id === "strip-metadata";
+    const isEffect = Boolean(sm.isEffect);
+    const isDpi = Boolean(sm.isDpi);
+    const isGen = Boolean(sm.isGen);
+    const isReportCard = Boolean(sm.isReportCard);
+    const allowEmpty = Boolean(sm.allowEmpty);
+
+    const state = {
+      tool, files: [], items: [], queueStats: new Map(), raceStats: [], activeIdx: 0,
+      urls: [], previewOrigUrl: "", previewCompUrl: "", previewEnc: null, naturalDims: null,
+      mode: tool.id === "compress-to-size" ? "target" : "quality",
+      resizeMode: "pixels", targetKb: 100, minQuality: 40, allowDownscale: true, smartPng: true,
+      keepSmaller: tool.id === "compress", suffix: sm.suffix,
+      splitPct: 50, zoom: 100, panX: 0, panY: 0, viewMode: "split", activeTab: "main",
+      expanded: false, running: false, controller: null, previewTimer: 0, previewReq: 0, raceReq: 0
+    };
+    active = state;
+
+    const swatches = ["#ffffff", "#f8fafc", "#0f172a", "#173fbd", "#e2e8f0"];
+    const compressProfiles = [
+      { id: "web", name: "Web Fast", sub: "WebP · Q78 · max 1600 px", mode: "quality", fmt: "webp", q: 78, maxW: 1600 },
+      { id: "balanced", name: "Balanced Auto", sub: "Keep format · Q82 · Smart PNG", mode: "quality", fmt: "auto", q: 82, maxW: 0 },
+      { id: "form100", name: "Portal ≤100 KB", sub: "Target 100 KB · auto quality", mode: "target", fmt: "jpeg", kb: 100, maxW: 1600 },
+      { id: "email", name: "Email & Chat", sub: "JPEG · Q72 · max 1280 px", mode: "quality", fmt: "jpeg", q: 72, maxW: 1280 },
+      { id: "social", name: "Social Crisp", sub: "JPEG · Q86 · max 1920 px", mode: "quality", fmt: "jpeg", q: 86, maxW: 1920 },
+      { id: "lossless", name: "Lossless PNG", sub: "PNG · 100% · keep alpha", mode: "quality", fmt: "png", q: 100, maxW: 0 }
+    ];
+
+    document.body.classList.add("pro-tool-page", "pro-workbench");
+    document.body.classList.remove("pro-workbench-tool");
+    if (!document.querySelector('link[href^="/tool-page-pro.css"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet"; link.href = "/tool-page-pro.css";
+      document.head.appendChild(link);
+    }
+
+    const optByKey = key => (tool.options || []).find(o => o.key === key);
+    const fmtOpt = optByKey("format") || { value: "auto", options: [{ value: "auto", label: "Keep source" }] };
+    const fmtDefault = fmtOpt.value || "auto";
+    const fmtSelectHtml = '<select id="itk-opt-0" data-opt="format">' + (fmtOpt.options || []).map(o =>
+      '<option value="' + esc(o.value) + '"' + (o.value === fmtDefault ? " selected" : "") + ">" + esc(o.label) + "</option>"
+    ).join("") + "</select>";
+
+    const fitOpt = optByKey("fit");
+    const fitSelectHtml = fitOpt ? ('<select id="cmp-fit-sel" data-opt="fit">' + (fitOpt.options || []).map(o =>
+      '<option value="' + esc(o.value) + '"' + (o.value === fitOpt.value ? " selected" : "") + ">" + esc(o.label) + "</option>"
+    ).join("") + "</select>") : "";
+
+    const presetOpt = optByKey("preset");
+    const presetSelectHtml = presetOpt ? ('<select id="cmp-preset-sel" data-opt="preset">' + (presetOpt.options || []).map(o =>
+      '<option value="' + esc(o.value) + '"' + (o.value === presetOpt.value ? " selected" : "") + ">" + esc(o.label) + "</option>"
+    ).join("") + "</select>") : "";
+
+    const swatchHtml = swatches.map(c =>
+      '<button type="button" class="lbl-swatch" data-cmp-bg="' + c + '" style="background:' + c + '" aria-label="Background ' + c + '"></button>'
+    ).join("");
+
+    const colorRowHtml =
+      '<div class="lbl-color-row">' +
+        '<div class="lbl-swatches" role="group" aria-label="Background colour">' + swatchHtml + "</div>" +
+        '<label class="lbl-color-pill" title="Background fill">' +
+          '<input type="color" id="itk-opt-3" data-opt="background" value="#ffffff" aria-label="Background colour">' +
+          '<span class="lbl-color-hex" id="cmp-bg-hex">#FFFFFF</span>' +
+        "</label>" +
+      "</div>";
+
+    const qualityBlockHtml =
+      '<div id="cmp-quality-box">' +
+        '<label class="st-field"><span>Quality level</span>' +
+          '<span class="itk-range"><input id="itk-opt-1" type="range" data-opt="quality" min="20" max="100" step="1" value="' + (tool.id === "application-photo" || tool.id === "social-resize" ? 85 : 82) + '" aria-describedby="itk-opt-1-out"><output id="itk-opt-1-out">' + (tool.id === "application-photo" || tool.id === "social-resize" ? 85 : 82) + "</output></span>" +
+        "</label>" +
+        '<div class="cmp-q-pills" role="group" aria-label="Quality presets">' +
+          '<button type="button" class="lbl-chip" data-q="60">60% Tiny</button>' +
+          '<button type="button" class="lbl-chip" data-q="75">75% Web</button>' +
+          '<button type="button" class="lbl-chip active" data-q="82">82% Balanced</button>' +
+          '<button type="button" class="lbl-chip" data-q="92">92% Crisp</button>' +
+        "</div>" +
+      "</div>";
+
+    // Build tool-specific Main Panel sections
+    let mainSectionsHtml = "";
+    if (isCompress) {
+      mainSectionsHtml =
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">Compression mode</span>' +
+            '<div class="cmp-mode-seg" role="group" aria-label="Compression mode">' +
+              '<button type="button" class="cmp-mode-btn' + (state.mode === "quality" ? " active" : "") + '" data-cmp-mode="quality" aria-pressed="' + (state.mode === "quality") + '">Quality</button>' +
+              '<button type="button" class="cmp-mode-btn' + (state.mode === "target" ? " active" : "") + '" data-cmp-mode="target" aria-pressed="' + (state.mode === "target") + '">Target KB</button>' +
+            "</div>" +
+          "</div>" +
+          '<label class="st-field"><span>Output format</span>' + fmtSelectHtml + "</label>" +
+          qualityBlockHtml +
+          '<div id="cmp-target-box"' + (state.mode === "target" ? "" : " hidden") + ">" +
+            '<label class="st-field"><span>Max file size (KB)</span>' +
+              '<input id="cmp-target-kb" type="number" data-opt="targetKb" min="5" max="10000" step="5" value="100">' +
+            "</label>" +
+            '<div class="cmp-q-pills" role="group" aria-label="Target KB presets">' +
+              '<button type="button" class="lbl-chip" data-kb="20">20 KB</button>' +
+              '<button type="button" class="lbl-chip" data-kb="50">50 KB</button>' +
+              '<button type="button" class="lbl-chip active" data-kb="100">100 KB</button>' +
+              '<button type="button" class="lbl-chip" data-kb="200">200 KB</button>' +
+            "</div>" +
+            '<label class="lbl-chk cmp-inline-chk"><input type="checkbox" id="cmp-target-downscale" data-opt="allowResize" checked><span>Auto-shrink dimensions if quality floor isn\'t enough</span></label>' +
+          "</div>" +
+        "</div>" +
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">PNG palette &amp; resize</span>' +
+            '<label class="lbl-chk cmp-head-chk" title="Quantize PNG palette colors for TinyPNG-style savings"><input type="checkbox" id="cmp-smart-png" checked><span>Smart PNG</span></label>' +
+          "</div>" +
+          '<label class="st-field"><span>Max width px (0 = keep original)</span>' +
+            '<input id="itk-opt-2" type="number" data-opt="maxWidth" min="0" max="12000" step="1" value="0">' +
+          "</label>" +
+          '<div class="cmp-q-pills" role="group" aria-label="Max width presets">' +
+            '<button type="button" class="lbl-chip active" data-w="0">Original</button>' +
+            '<button type="button" class="lbl-chip" data-w="1920">1920 px</button>' +
+            '<button type="button" class="lbl-chip" data-w="1280">1280 px</button>' +
+            '<button type="button" class="lbl-chip" data-w="800">800 px</button>' +
+          "</div>" +
+          colorRowHtml +
+        "</div>";
+    } else if (isResize) {
+      mainSectionsHtml =
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">Dimensions</span>' +
+            '<div class="cmp-mode-seg" role="group" aria-label="Resize mode">' +
+              '<button type="button" class="cmp-mode-btn active" data-cmp-rmode="pixels" aria-pressed="true">Pixels</button>' +
+              '<button type="button" class="cmp-mode-btn" data-cmp-rmode="percent" aria-pressed="false">Percent %</button>' +
+            "</div>" +
+          "</div>" +
+          '<div id="cmp-resize-px">' +
+            '<div class="cmp-two-col">' +
+              '<label class="st-field"><span>Width (px)</span><input id="cmp-r-w" type="number" data-opt="width" min="1" max="12000" step="1" value="1280"></label>' +
+              '<label class="st-field"><span>Height (px)</span><input id="cmp-r-h" type="number" data-opt="height" min="1" max="12000" step="1" value="720"></label>' +
+            "</div>" +
+            '<label class="lbl-chk cmp-inline-chk"><input type="checkbox" id="cmp-r-lock" data-opt="lockAspect" checked><span>Lock original aspect ratio</span></label>' +
+            '<div class="cmp-q-pills" role="group" aria-label="Quick pixel presets">' +
+              '<button type="button" class="lbl-chip" data-rwh="1920x1080">1920px HD</button>' +
+              '<button type="button" class="lbl-chip active" data-rwh="1280x720">1280px</button>' +
+              '<button type="button" class="lbl-chip" data-rwh="1080x1080">1080px Sq</button>' +
+              '<button type="button" class="lbl-chip" data-rwh="800x600">800px Web</button>' +
+            "</div>" +
+          "</div>" +
+          '<div id="cmp-resize-pct" hidden>' +
+            '<label class="st-field"><span>Scale percentage (%)</span><input id="cmp-r-pct" type="number" data-opt="percent" min="1" max="400" step="1" value="50"></label>' +
+            '<div class="cmp-q-pills" role="group" aria-label="Scale presets">' +
+              '<button type="button" class="lbl-chip" data-rpct="25">25%</button>' +
+              '<button type="button" class="lbl-chip active" data-rpct="50">50%</button>' +
+              '<button type="button" class="lbl-chip" data-rpct="75">75%</button>' +
+              '<button type="button" class="lbl-chip" data-rpct="200">200%</button>' +
+            "</div>" +
+          "</div>" +
+        "</div>" +
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">Fit &amp; output format</span></div>' +
+          '<label class="st-field"><span>Aspect mismatch handling</span>' + fitSelectHtml + "</label>" +
+          '<label class="st-field"><span>Output format</span>' + fmtSelectHtml + "</label>" +
+          qualityBlockHtml + colorRowHtml +
+        "</div>";
+    } else if (isConvert) {
+      mainSectionsHtml =
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">Target format</span></div>' +
+          '<label class="st-field"><span>Convert to</span>' + fmtSelectHtml + "</label>" +
+          '<div class="cmp-q-pills" role="group" aria-label="Quick target formats">' +
+            '<button type="button" class="lbl-chip active" data-fmtpick="png">PNG</button>' +
+            '<button type="button" class="lbl-chip" data-fmtpick="jpeg">JPEG</button>' +
+            '<button type="button" class="lbl-chip" data-fmtpick="webp">WebP</button>' +
+            '<button type="button" class="lbl-chip" data-fmtpick="ico">ICO</button>' +
+          "</div>" +
+        "</div>" +
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">Quality, SVG &amp; background</span>' +
+            '<label class="lbl-chk cmp-head-chk"><input type="checkbox" id="cmp-smart-png"><span>Smart PNG</span></label>' +
+          "</div>" +
+          qualityBlockHtml +
+          '<label class="st-field"><span>SVG raster width px (0 = intrinsic)</span><input id="cmp-svg-w" type="number" data-opt="svgSize" min="0" max="8000" step="1" value="0"></label>' +
+          colorRowHtml +
+        "</div>";
+    } else if (isPresetCrop) {
+      const defKb = (tool.presets && Object.values(tool.presets)[0] && Object.values(tool.presets)[0].targetKb) || 0;
+      mainSectionsHtml =
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">' + (tool.id === "application-photo" ? "Exam / Document preset" : "Platform preset") + "</span></div>" +
+          '<label class="st-field"><span>Preset size</span>' + presetSelectHtml + "</label>" +
+          '<div class="cmp-two-col" id="cmp-custom-wh" hidden>' +
+            '<label class="st-field"><span>Custom W (px)</span><input id="cmp-cw" type="number" data-opt="customWidth" min="1" max="12000" value="600"></label>' +
+            '<label class="st-field"><span>Custom H (px)</span><input id="cmp-ch" type="number" data-opt="customHeight" min="1" max="12000" value="600"></label>' +
+          "</div>" +
+          '<label class="st-field"><span>Framing mode</span>' + fitSelectHtml + "</label>" +
+        "</div>" +
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">KB limit &amp; padding colour</span></div>' +
+          '<label class="st-field"><span>Max file size (KB, 0 = no limit)</span><input id="cmp-max-kb" type="number" data-opt="maxKb" min="0" max="10240" step="1" value="' + defKb + '"></label>' +
+          '<div class="cmp-q-pills" role="group" aria-label="Max KB presets">' +
+            '<button type="button" class="lbl-chip" data-mkb="20">20 KB</button>' +
+            '<button type="button" class="lbl-chip" data-mkb="50">50 KB</button>' +
+            '<button type="button" class="lbl-chip" data-mkb="200">200 KB</button>' +
+            '<button type="button" class="lbl-chip" data-mkb="0">No limit</button>' +
+          "</div>" +
+          qualityBlockHtml + colorRowHtml +
+        "</div>";
+    } else if (isEffect || isDpi || isGen || tool.id === "studio") {
+      mainSectionsHtml = renderCompactOptionSections(tool, "");
+    } else {
+      // strip-metadata
+      mainSectionsHtml =
+        '<div class="lbl-sec">' +
+          '<div class="lbl-sec-head"><span class="lbl-sec-label">Privacy clean re-encode</span></div>' +
+          '<label class="st-field"><span>Output format</span>' + fmtSelectHtml + "</label>" +
+          qualityBlockHtml + colorRowHtml +
+        "</div>";
+    }
+
+    // Build Presets Tab cards
+    const effectPresets = STUDIO_PRESETS[tool.id] || [];
+    const presetsTabHtml = isPresetCrop
+      ? Object.entries(tool.presets || {}).filter(([k]) => k !== "custom").map(([k, pv]) =>
+          '<button type="button" class="lbl-tpl-card cmp-preset-card" data-cmp-pp="' + esc(k) + '">' +
+            '<span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>' + esc(pv.label.split("(")[0].trim()) + '</strong><span class="lbl-tpl-up">' + pv.w + "×" + pv.h + "</span></span>" +
+            "<small>" + esc(pv.category || "Preset") + (pv.targetKb ? " · ≤" + pv.targetKb + " KB" : "") + "</small></span>" +
+          "</button>"
+        ).join("")
+      : (effectPresets.length
+          ? effectPresets.map(p =>
+              '<button type="button" class="lbl-tpl-card cmp-preset-card" data-cmp-ep="' + esc(p.id) + '">' +
+                '<span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>' + esc(p.name) + '</strong><span class="lbl-tpl-up">' + esc(p.tag) + "</span></span>" +
+                "<small>" + esc(p.sub) + "</small></span>" +
+              "</button>"
+            ).join("")
+          : compressProfiles.map(p =>
+              '<button type="button" class="lbl-tpl-card cmp-preset-card" data-cmp-preset="' + esc(p.id) + '" aria-pressed="false">' +
+                '<span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>' + esc(p.name) + '</strong><span class="lbl-tpl-up">' + esc(p.mode === "target" ? p.kb + "KB" : p.fmt.toUpperCase()) + "</span></span>" +
+                "<small>" + esc(p.sub) + "</small></span>" +
+              "</button>"
+            ).join(""));
+
+    // Right Card 2 HTML by tool type
+    const rightMiddleCardHtml = isPrivacy
+      ? '<div class="lbl-specs-card">' +
+          '<div class="lbl-specs-head"><strong>Privacy Verification</strong><span class="lbl-out-tag" id="cmp-race-tag">Auto-checked</span></div>' +
+          '<div class="cmp-priv-grid" id="cmp-priv-grid">' +
+            '<div><span>EXIF Header</span><b id="cmp-priv-exif">—</b></div>' +
+            '<div><span>GPS Location</span><b id="cmp-priv-gps">—</b></div>' +
+            '<div><span>ICC / DPI Tags</span><b id="cmp-priv-icc">—</b></div>' +
+            '<div><span>Output Check</span><b id="cmp-priv-out">—</b></div>' +
+          "</div>" +
+        "</div>"
+      : (isDpi
+          ? '<div class="lbl-specs-card">' +
+              '<div class="lbl-specs-head"><strong>DPI &amp; Print Density</strong><span class="lbl-out-tag" id="cmp-race-tag">No resample</span></div>' +
+              '<div class="cmp-priv-grid" id="cmp-dpi-grid">' +
+                '<div><span>Source DPI</span><b id="cmp-dpi-src">—</b></div>' +
+                '<div><span>Target DPI</span><b id="cmp-dpi-tgt">300 DPI</b></div>' +
+                '<div><span>Print Size</span><b id="cmp-dpi-print">—</b></div>' +
+                '<div><span>Verification</span><b id="cmp-dpi-chk">Ready</b></div>' +
+              "</div>" +
+            "</div>"
+          : (isPresetCrop
+              ? '<div class="lbl-specs-card">' +
+                  '<div class="lbl-specs-head"><strong>Popular Presets</strong><span class="lbl-out-tag" id="cmp-race-tag">1-click apply</span></div>' +
+                  '<div class="cmp-race-list" id="cmp-quick-presets">' +
+                    Object.entries(tool.presets || {}).filter(([k]) => k !== "custom").slice(0, 4).map(([k, pv]) =>
+                      '<button type="button" class="cmp-race-row" data-cmp-pp="' + esc(k) + '">' +
+                        '<span class="cmp-race-name"><strong>' + esc(pv.label.split("(")[0].trim()) + "</strong></span>" +
+                        '<span class="cmp-race-size"><b>' + pv.w + "×" + pv.h + "</b>" + (pv.targetKb ? "<small>≤" + pv.targetKb + " KB</small>" : "") + "</span>" +
+                      "</button>"
+                    ).join("") +
+                  "</div>" +
+                "</div>"
+              : (!sm.hasRace && effectPresets.length
+                  ? '<div class="lbl-specs-card">' +
+                      '<div class="lbl-specs-head"><strong>Quick Look Presets</strong><span class="lbl-out-tag" id="cmp-race-tag">1-click apply</span></div>' +
+                      '<div class="cmp-race-list" id="cmp-quick-presets">' +
+                        effectPresets.map(p =>
+                          '<button type="button" class="cmp-race-row" data-cmp-ep="' + esc(p.id) + '">' +
+                            '<span class="cmp-race-name"><strong>' + esc(p.name) + "</strong></span>" +
+                            '<span class="cmp-race-size"><b>' + esc(p.tag) + "</b></span>" +
+                          "</button>"
+                        ).join("") +
+                      "</div>" +
+                    "</div>"
+                  : (isReportCard || isGen
+                      ? '<div class="lbl-specs-card">' +
+                          '<div class="lbl-specs-head"><strong>' + esc(tool.id === "palette" ? "Extracted Palette" : isGen ? "Generated Preview" : "Details & Output") + '</strong><button type="button" class="lbl-inline-link" id="cmp-copy-out" hidden>Copy</button></div>' +
+                          '<div class="cmp-priv-grid" id="cmp-report-list"><p class="lbl-data-empty">Run or load an image to inspect live details.</p></div>' +
+                        "</div>"
+                      : '<div class="lbl-specs-card">' +
+                          '<div class="lbl-specs-head"><strong>Format Comparison</strong><span class="lbl-out-tag" id="cmp-race-tag">Click to switch</span></div>' +
+                          '<div class="cmp-race-list" id="cmp-race-list">' +
+                            '<p class="lbl-data-empty">Load an image to benchmark WebP, JPEG, and Smart PNG side-by-side.</p>' +
+                          "</div>" +
+                        "</div>"))));
+
+    const heroSampleSvgs = {
+      photo: '<svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><defs><linearGradient id="cmps1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1d4ed8"/><stop offset="65%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><rect width="88" height="54" rx="6" fill="url(#cmps1)"/><circle cx="66" cy="15" r="6" fill="#fff" opacity=".88"/><path d="M0 44 L24 22 L48 41 L69 20 L88 39 L88 54 L0 54 Z" fill="#1e3a8a"/><path d="M0 48 L30 31 L60 47 L88 35 L88 54 L0 54 Z" fill="#0f172a"/></svg>',
+      product: '<svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#e2e8f0"/><circle cx="44" cy="24" r="14" fill="#173fbd"/><circle cx="44" cy="24" r="8" fill="#ffffff"/><rect x="26" y="42" width="36" height="4" rx="2" fill="#0f172a" opacity=".7"/></svg>',
+      ui: '<svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#eef3fa"/><rect width="88" height="10" rx="3" fill="#173fbd"/><rect x="6" y="14" width="20" height="34" rx="3" fill="#fff"/><rect x="30" y="14" width="52" height="14" rx="3" fill="#dbeafe"/><rect x="30" y="32" width="52" height="6" rx="2" fill="#cbd5e1"/><rect x="30" y="42" width="38" height="6" rx="2" fill="#cbd5e1"/></svg>'
+    };
+
+    app.innerHTML =
+      '<div class="studio lbl-studio cmp-studio">' +
+        '<div class="lbl-topbar">' +
+          '<div class="lbl-topbar-left">' +
+            '<div class="lbl-brand-pill">' +
+              '<span class="lbl-brand-title">' + esc(sm.brand) + "</span>" +
+              '<span class="lbl-brand-badge">Zero uploads</span>' +
+            "</div>" +
+            '<button type="button" class="btn secondary btn-sm lbl-import-btn" id="cmp-import-btn">' +
+              '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' +
+              "<span>Import Image</span></button>" +
+            '<button type="button" class="btn secondary btn-sm" id="cmp-sample-top">Try sample</button>' +
+            '<button type="button" class="btn secondary btn-sm" id="itk-reset">Clear</button>' +
+          "</div>" +
+          '<div class="lbl-topbar-center">' +
+            '<div class="lbl-view-seg" role="group" aria-label="Workspace view">' +
+              '<button type="button" class="lbl-view-btn active" data-cmp-view="split" aria-pressed="true">Split</button>' +
+              '<button type="button" class="lbl-view-btn" data-cmp-view="side" aria-pressed="false">Side-by-Side</button>' +
+              '<button type="button" class="lbl-view-btn" data-cmp-view="batch" aria-pressed="false">Batch</button>' +
+            "</div>" +
+            '<span class="lbl-sheet-pill" id="cmp-top-pill">Ready</span>' +
+          "</div>" +
+          '<div class="lbl-topbar-right">' +
+            '<a class="btn secondary btn-sm wb-back-link" href="/image/">Image tools</a>' +
+            '<button type="button" class="btn secondary btn-sm" id="cmp-guide-btn" aria-expanded="false" aria-controls="cmp-guide-drawer">? Guide</button>' +
+            '<button type="button" class="btn secondary btn-sm" id="itk-cancel" hidden>Cancel</button>' +
+            '<button type="button" class="btn secondary btn-sm" id="cmp-zip-btn" disabled>ZIP All</button>' +
+            '<button type="button" class="btn btn-sm" id="itk-run">' + esc(sm.runLabel) + "</button>" +
+          "</div>" +
+        "</div>" +
+
+        '<div class="lbl-studio-body">' +
+          '<aside class="lbl-inspector">' +
+            '<nav class="lbl-tabs" role="tablist" aria-label="Studio controls">' +
+              '<button type="button" class="lbl-rail-btn active" data-cmp-tab="main" role="tab" aria-selected="true">' + esc(sm.tab1) + "</button>" +
+              '<button type="button" class="lbl-rail-btn" data-cmp-tab="presets" role="tab" aria-selected="false">Presets</button>' +
+              '<button type="button" class="lbl-rail-btn" data-cmp-tab="files" role="tab" aria-selected="false">Files <em class="lbl-rail-badge" id="cmp-files-badge" hidden></em></button>' +
+              '<button type="button" class="lbl-rail-btn" data-cmp-tab="batch" role="tab" aria-selected="false">Export</button>' +
+            "</nav>" +
+
+            '<div class="lbl-drawer">' +
+              '<form id="itk-form" novalidate>' +
+                '<section class="lbl-panel" data-cmp-panel="main">' +
+                  mainSectionsHtml +
+                  '<div class="lbl-sec lbl-sec--last">' +
+                    '<div id="itk-drop" class="drop cmp-compact-drop" role="button" tabindex="0">' +
+                      '<strong>Drop or add images (max ' + (tool.maxFiles || LIMITS.maxFiles) + ')</strong><span>JPEG, PNG, WebP, AVIF, SVG · Ctrl+V paste supported</span>' +
+                      '<input id="itk-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/avif,image/svg+xml,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.avif,.svg" ' + ((tool.maxFiles || 1) > 1 ? "multiple" : "") + " hidden>" +
+                    "</div>" +
+                    '<div class="itk-progress" id="itk-progress" aria-live="polite"><div class="itk-bar"><span id="itk-bar-fill"></span></div><p id="itk-status">Ready · Zero uploads</p></div>' +
+                  "</div>" +
+                "</section>" +
+
+                '<section class="lbl-panel" data-cmp-panel="presets" hidden>' +
+                  '<div class="lbl-sec lbl-sec--last">' +
+                    '<div class="lbl-sec-head"><span class="lbl-sec-label">1-Click Presets</span></div>' +
+                    '<div class="lbl-tpl-cards cmp-preset-cards">' + presetsTabHtml + "</div>" +
+                  "</div>" +
+                "</section>" +
+
+                '<section class="lbl-panel" data-cmp-panel="files" hidden>' +
+                  '<div class="lbl-sec lbl-sec--last">' +
+                    '<div class="lbl-sec-head"><span class="lbl-sec-label">Loaded Files</span>' +
+                      '<button type="button" class="lbl-link-btn" id="cmp-add-more">+ Add files</button>' +
+                    "</div>" +
+                    '<div id="itk-files" class="itk-files" aria-live="polite"><p class="lbl-data-empty">No files loaded yet. Drop images or pick a sample pack.</p></div>' +
+                  "</div>" +
+                "</section>" +
+
+                '<section class="lbl-panel" data-cmp-panel="batch" hidden>' +
+                  '<div class="lbl-sec">' +
+                    '<div class="lbl-sec-head"><span class="lbl-sec-label">Export Rules</span></div>' +
+                    '<label class="st-field"><span>Filename suffix</span><input type="text" id="cmp-suffix" value="' + esc(sm.suffix) + '" maxlength="24" placeholder="-min"></label>' +
+                    (isCompress ? '<label class="lbl-chk"><input type="checkbox" id="cmp-keep-smaller" checked><span>Keep original if re-encoding gets larger</span></label>' : "") +
+                  "</div>" +
+                  '<div class="lbl-sec lbl-sec--last">' +
+                    '<div class="lbl-sec-head"><span class="lbl-sec-label">Batch Actions</span></div>' +
+                    '<p class="lbl-note" id="cmp-batch-note">Load 1 to ' + (tool.maxFiles || LIMITS.maxFiles) + ' images to export processed files individually or inside a ZIP.</p>' +
+                    '<div class="cmp-batch-btns">' +
+                      '<button type="button" class="btn btn-sm" id="cmp-run-tab">Run Batch Now</button>' +
+                      '<button type="button" class="btn secondary btn-sm" id="cmp-zip-tab">Download ZIP</button>' +
+                    "</div>" +
+                  "</div>" +
+                "</section>" +
+              "</form>" +
+            "</div>" +
+
+            '<div class="lbl-inspector-foot"><span>Ctrl+V pastes clipboard</span><span>·</span><span>Zero server uploads</span></div>' +
+          "</aside>" +
+
+          '<main class="lbl-stage">' +
+            '<div class="lbl-stage-canvas-grid" id="cmp-canvas-grid">' +
+              '<div class="studio-canvas-viewport cmp-viewport" id="cmp-viewport">' +
+                '<div class="cmp-compare-shell" id="cmp-compare-shell">' +
+                  '<div class="cmp-compare-frame" id="cmp-compare-frame">' +
+                    '<img class="cmp-img-after" id="cmp-img-after" alt="Processed preview" draggable="false">' +
+                    '<div class="cmp-before-clip" id="cmp-before-clip"><img class="cmp-img-before" id="cmp-img-before" alt="Original preview" draggable="false"></div>' +
+                    '<div class="cmp-divider" id="cmp-divider"><span class="cmp-handle" id="cmp-handle" aria-hidden="true">⇄</span></div>' +
+                    '<span class="cmp-tag cmp-tag--before" id="cmp-tag-before">BEFORE</span>' +
+                    '<span class="cmp-tag cmp-tag--after" id="cmp-tag-after">AFTER</span>' +
+                  "</div>" +
+
+                  '<div class="cmp-side-grid" id="cmp-side-grid" hidden>' +
+                    '<figure class="cmp-side-pane">' +
+                      '<figcaption class="cmp-side-head"><span>Original</span><strong id="cmp-side-orig-meta">—</strong></figcaption>' +
+                      '<div class="cmp-side-box"><img id="cmp-side-orig" alt="Original image" draggable="false"></div>' +
+                    "</figure>" +
+                    '<figure class="cmp-side-pane">' +
+                      '<figcaption class="cmp-side-head"><span>Output</span><strong id="cmp-side-comp-meta">—</strong></figcaption>' +
+                      '<div class="cmp-side-box"><img id="cmp-side-comp" alt="Output image" draggable="false"></div>' +
+                    "</figure>" +
+                  "</div>" +
+
+                  '<div class="cmp-empty-stage" id="cmp-empty-stage">' +
+                    '<button type="button" class="cmp-hero-drop" id="cmp-hero-drop">' +
+                      '<span class="cmp-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>' +
+                      '<strong>Drop images here, click to browse, or press Ctrl+V</strong>' +
+                      '<span class="cmp-hero-sub">' + esc(tool.summary) + " — 100% locally.</span>" +
+                    "</button>" +
+                    '<div class="cmp-hero-samples">' +
+                      '<button type="button" class="cmp-sample-tile" data-cmp-demo="photo">' + heroSampleSvgs.photo + '<div><strong>Landscape Photo</strong><small>1600×1000 PNG</small></div></button>' +
+                      '<button type="button" class="cmp-sample-tile" data-cmp-demo="product">' + heroSampleSvgs.product + '<div><strong>Product Card</strong><small>1200×1200 PNG</small></div></button>' +
+                      '<button type="button" class="cmp-sample-tile" data-cmp-demo="ui">' + heroSampleSvgs.ui + '<div><strong>UI Capture</strong><small>1440×900 PNG</small></div></button>' +
+                    "</div>" +
+                  "</div>" +
+                "</div>" +
+                '<div class="cmp-batch-stage" id="itk-results" aria-live="polite" hidden></div>' +
+              "</div>" +
+
+              '<aside class="lbl-stage-right" id="cmp-stage-right" aria-label="Live result, format comparison, and queue">' +
+                '<div class="lbl-closeup-card">' +
+                  '<div class="lbl-closeup-head">' +
+                    '<strong id="cmp-stats-title">Live Output Summary</strong>' +
+                    '<span class="cmp-saved-pill" id="cmp-saved-pill">Waiting for image</span>' +
+                  "</div>" +
+                  '<div class="cmp-meter-card">' +
+                    '<div class="cmp-bytes-row">' +
+                      '<div><small>Before</small><strong id="cmp-orig-size">—</strong></div>' +
+                      '<div class="cmp-arrow" aria-hidden="true">→</div>' +
+                      '<div><small>After</small><strong id="cmp-comp-size">—</strong></div>' +
+                    "</div>" +
+                    '<div class="cmp-bar-track"><span class="cmp-bar-fill" id="cmp-savings-bar" style="width:0%"></span></div>' +
+                    '<div class="cmp-dims-row">' +
+                      '<span id="cmp-dims-text">Dimensions: —</span>' +
+                      '<span id="cmp-fmt-text">Format: —</span>' +
+                    "</div>" +
+                  "</div>" +
+                  '<div class="lbl-closeup-foot">' +
+                    '<span class="lbl-closeup-note" id="cmp-codec-hint">EXIF stripped · live browser preview</span>' +
+                    '<button type="button" class="btn btn-xs" id="cmp-dl-one" disabled>Download File</button>' +
+                  "</div>" +
+                "</div>" +
+
+                rightMiddleCardHtml +
+
+                '<div class="lbl-merge-card">' +
+                  '<div class="lbl-closeup-head">' +
+                    '<strong id="cmp-right-queue-title">Quick Start Samples</strong>' +
+                    '<div class="lbl-merge-head-right">' +
+                      '<span id="cmp-right-count">Demo packs</span>' +
+                      '<button type="button" class="lbl-inline-link" id="cmp-clear-right" hidden>Clear</button>' +
+                    "</div>" +
+                  "</div>" +
+                  '<div id="cmp-samples-box">' +
+                    '<div class="lbl-pack-grid">' +
+                      '<button type="button" class="lbl-pack-btn" data-cmp-demo="photo"><strong>Landscape Photo</strong><small>1600×1000 PNG · 16:10 scene</small></button>' +
+                      '<button type="button" class="lbl-pack-btn" data-cmp-demo="product"><strong>Product Card</strong><small>1200×1200 PNG · Square item</small></button>' +
+                      '<button type="button" class="lbl-pack-btn" data-cmp-demo="ui"><strong>Dashboard Capture</strong><small>1440×900 PNG · Sharp UI</small></button>' +
+                    "</div>" +
+                  "</div>" +
+                  '<div id="cmp-queue-box" hidden><div class="cmp-queue-list" id="cmp-queue-list"></div></div>' +
+                "</div>" +
+              "</aside>" +
+            "</div>" +
+
+            '<div class="lbl-stage-foot">' +
+              '<div class="lbl-stage-tip" id="cmp-stage-tip"><strong>Live preview</strong> — inspect Before vs After pixels, dimensions, and real byte size before downloading.</div>' +
+              '<div class="lbl-stage-foot-right">' +
+                '<div class="studio-meta" id="cmp-meta">Ready · 0 files</div>' +
+                '<div class="st-zoom-group">' +
+                  '<button type="button" class="st-icon-btn" id="cmp-z-out" aria-label="Zoom out">−</button>' +
+                  '<b class="st-readout" id="cmp-z-v">100%</b>' +
+                  '<button type="button" class="st-icon-btn" id="cmp-z-in" aria-label="Zoom in">＋</button>' +
+                  '<button type="button" class="st-view-btn" id="cmp-z-fit">Fit</button>' +
+                  '<button type="button" class="st-view-btn" id="cmp-expand-btn" aria-pressed="false">Expand</button>' +
+                "</div>" +
+              "</div>" +
+            "</div>" +
+          "</main>" +
+        "</div>" +
+
+        '<div class="wb-guide-drawer" id="cmp-guide-drawer" role="dialog" aria-label="' + esc(tool.name) + ' guide and FAQ" aria-hidden="true">' +
+          '<div class="lbl-guide-panel wb-guide-panel">' +
+            '<div class="lbl-guide-head"><strong>' + esc(tool.name) + ' — Guide &amp; FAQ</strong><button type="button" class="st-icon-btn" id="cmp-guide-close" aria-label="Close guide">✕</button></div>' +
+            '<div class="lbl-guide-body" id="cmp-guide-body"></div>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+
+    const guideBody = document.getElementById("cmp-guide-body");
+    if (guideBody) {
+      guideBody.innerHTML = tool.id === "studio"
+        ? studioQuickAnswerHtml() + '<section class="seo-section itk-seo"><h2>What Image Studio does</h2><p>Apply one deterministic batch recipe to up to ' + LIMITS.maxFiles + ' images: proportional resize, optional centred square crop, optional visible text watermark, and clean WebP, JPEG, or PNG re-encoding (EXIF/GPS stripped).</p></section>'
+        : toolQuickAnswer(tool) + seoHtml(tool);
+    }
+
+    const cmpRoot = app.querySelector(".cmp-studio");
+    if (typeof window !== "undefined" && window.ProWorkbench) {
+      window.ProWorkbench.enhanceSelects(cmpRoot);
+    }
+
+    const fmtSel = document.getElementById("itk-opt-0");
+    const qRange = document.getElementById("itk-opt-1");
+    const qOut = document.getElementById("itk-opt-1-out");
+    const maxWInp = document.getElementById("itk-opt-2");
+    const bgInp = document.getElementById("itk-opt-3");
+    const targetKbInp = document.getElementById("cmp-target-kb");
+    const targetDownEl = document.getElementById("cmp-target-downscale");
+    const smartPngEl = document.getElementById("cmp-smart-png");
+    const keepSmallEl = document.getElementById("cmp-keep-smaller");
+    const suffixEl = document.getElementById("cmp-suffix");
+    const rwInp = document.getElementById("cmp-r-w");
+    const rhInp = document.getElementById("cmp-r-h");
+    const rLockEl = document.getElementById("cmp-r-lock");
+    const rPctInp = document.getElementById("cmp-r-pct");
+    const fitSel = document.getElementById("cmp-fit-sel");
+    const presetSel = document.getElementById("cmp-preset-sel");
+    const cwInp = document.getElementById("cmp-cw");
+    const chInp = document.getElementById("cmp-ch");
+    const maxKbInp = document.getElementById("cmp-max-kb");
+    const svgWInp = document.getElementById("cmp-svg-w");
+    const fileEl = document.getElementById("itk-file");
+    const dropEl = document.getElementById("itk-drop");
+    const filesEl = document.getElementById("itk-files");
+    const resultsEl = document.getElementById("itk-results");
+    const statusEl = document.getElementById("itk-status");
+    const barEl = document.getElementById("itk-bar-fill");
+    const runEl = document.getElementById("itk-run");
+    const zipEl = document.getElementById("cmp-zip-btn");
+    const cancelEl = document.getElementById("itk-cancel");
+
+    function getValues() {
+      const formVals = {};
+      cmpRoot.querySelectorAll("[data-opt]").forEach(el => {
+        const k = el.dataset.opt;
+        if (!k) return;
+        formVals[k] = el.type === "checkbox" ? el.checked : (el.type === "number" || el.type === "range" ? Number(el.value) : el.value);
+      });
+      if (isEffect || isDpi || isGen || tool.id === "studio") {
+        return Object.assign(formVals, { suffix: suffixEl ? suffixEl.value : sm.suffix });
+      }
+      return Object.assign(formVals, {
+        format: fmtSel ? fmtSel.value : fmtDefault,
+        quality: Number(qRange ? qRange.value : 82),
+        maxWidth: Number(maxWInp ? maxWInp.value : 0) || 0,
+        background: bgInp ? bgInp.value : "#ffffff",
+        mode: state.mode,
+        resizeMode: state.resizeMode,
+        width: Number(rwInp ? rwInp.value : 1280) || 0,
+        height: Number(rhInp ? rhInp.value : 720) || 0,
+        lockAspect: rLockEl ? rLockEl.checked : true,
+        percent: Number(rPctInp ? rPctInp.value : 50) || 50,
+        fit: fitSel ? fitSel.value : (isPresetCrop ? "cover" : "fit"),
+        preset: presetSel ? presetSel.value : "",
+        customWidth: Number(cwInp ? cwInp.value : 600) || 600,
+        customHeight: Number(chInp ? chInp.value : 600) || 600,
+        maxKb: Number(maxKbInp ? maxKbInp.value : 0) || 0,
+        svgSize: Number(svgWInp ? svgWInp.value : 0) || 0,
+        targetKb: Number(targetKbInp ? targetKbInp.value : 100) || 100,
+        allowDownscale: targetDownEl ? targetDownEl.checked : true,
+        smartPng: smartPngEl ? smartPngEl.checked : (isCompress || isConvert),
+        keepSmaller: keepSmallEl ? keepSmallEl.checked : false,
+        suffix: suffixEl ? suffixEl.value : sm.suffix
+      });
+    }
+
+    function applyZoomPan() {
+      const zv = document.getElementById("cmp-z-v"); if (zv) zv.textContent = state.zoom + "%";
+      const s = state.zoom === 100 && state.panX === 0 && state.panY === 0
+        ? ""
+        : "translate(" + state.panX + "px," + state.panY + "px) scale(" + (state.zoom / 100) + ")";
+      const cf = document.getElementById("cmp-compare-frame");
+      if (cf) cf.style.transform = s;
+      const vp = document.getElementById("cmp-viewport");
+      if (vp) vp.classList.toggle("is-zoomed", state.zoom > 100);
+    }
+
+    function syncControlReadouts() {
+      const v = getValues();
+      if (qOut) qOut.textContent = String(v.quality);
+      const qBox = document.getElementById("cmp-quality-box");
+      const tBox = document.getElementById("cmp-target-box");
+      if (qBox && tBox) { qBox.hidden = v.mode === "target"; tBox.hidden = v.mode !== "target"; }
+      const rPx = document.getElementById("cmp-resize-pct");
+      const rPxBox = document.getElementById("cmp-resize-px");
+      if (rPx && rPxBox) { rPxBox.hidden = state.resizeMode !== "pixels"; rPx.hidden = state.resizeMode !== "percent"; }
+      const cwh = document.getElementById("cmp-custom-wh");
+      if (cwh) cwh.hidden = v.preset !== "custom";
+
+      cmpRoot.querySelectorAll("[data-cmp-mode]").forEach(b => {
+        const on = b.dataset.cmpMode === v.mode;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      cmpRoot.querySelectorAll("[data-cmp-rmode]").forEach(b => {
+        const on = b.dataset.cmpRmode === state.resizeMode;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      cmpRoot.querySelectorAll('input[type="range"][data-opt]').forEach(r => {
+        const o = cmpRoot.querySelector('output[for="' + r.id + '"]');
+        if (o) o.textContent = String(r.value);
+      });
+      cmpRoot.querySelectorAll('input[type="color"][data-opt]').forEach(c => {
+        const hx = c.parentElement && c.parentElement.querySelector(".lbl-color-hex");
+        if (hx) hx.textContent = String(c.value || "#FFFFFF").toUpperCase();
+      });
+      cmpRoot.querySelectorAll("[data-show]").forEach(node => {
+        const pts = String(node.dataset.show || "").split(":");
+        const val = v[pts[0]];
+        const allowed = (pts[1] || "").split("|");
+        node.hidden = !allowed.includes(String(val));
+      });
+      cmpRoot.querySelectorAll("[data-dpi]").forEach(b => b.classList.toggle("active", Number(b.dataset.dpi) === Number(v.dpi)));
+      const pill = document.getElementById("cmp-top-pill");
+      if (pill) {
+        if (isResize) pill.textContent = state.resizeMode === "percent" ? ("Scale " + v.percent + "%") : (v.width + "×" + v.height + " · " + v.fit);
+        else if (isPresetCrop) {
+          const pr = tool.presets && tool.presets[v.preset];
+          pill.textContent = (pr ? pr.w + "×" + pr.h : v.customWidth + "×" + v.customHeight) + (v.maxKb ? " · ≤" + v.maxKb + " KB" : "");
+        } else if (isDpi) {
+          pill.textContent = (Number(v.dpi) || 300) + " DPI" + (v.apply ? " · Copy" : " · Inspect");
+        } else if (isEffect || isGen || tool.id === "studio") {
+          const fmtLbl = !v.format || v.format === "auto" ? (isGen ? "Live" : "Auto") : String(v.format).toUpperCase();
+          pill.textContent = fmtLbl + (v.quality ? " · Q" + v.quality : "");
+        } else {
+          const fmtLbl = !v.format || v.format === "auto" ? "Keep format" : String(v.format).toUpperCase();
+          pill.textContent = v.mode === "target" ? fmtLbl + " · ≤" + v.targetKb + " KB" : fmtLbl + " · Q" + v.quality;
+        }
+      }
+      const bgHex = document.getElementById("cmp-bg-hex"); if (bgHex) bgHex.textContent = String(v.background || "#ffffff").toUpperCase();
+      cmpRoot.querySelectorAll("[data-q]").forEach(b => b.classList.toggle("active", Number(b.dataset.q) === v.quality));
+      cmpRoot.querySelectorAll("[data-kb]").forEach(b => b.classList.toggle("active", Number(b.dataset.kb) === v.targetKb));
+      cmpRoot.querySelectorAll("[data-mkb]").forEach(b => b.classList.toggle("active", Number(b.dataset.mkb) === v.maxKb));
+      cmpRoot.querySelectorAll("[data-w]").forEach(b => b.classList.toggle("active", Number(b.dataset.w) === v.maxWidth));
+      cmpRoot.querySelectorAll("[data-rpct]").forEach(b => b.classList.toggle("active", Number(b.dataset.rpct) === v.percent));
+      cmpRoot.querySelectorAll("[data-fmtpick]").forEach(b => b.classList.toggle("active", b.dataset.fmtpick === v.format));
+      cmpRoot.querySelectorAll("[data-cmp-pp]").forEach(b => b.classList.toggle("active", b.dataset.cmpPp === v.preset));
+      cmpRoot.querySelectorAll("[data-cmp-bg]").forEach(b => b.classList.toggle("active", b.dataset.cmpBg.toUpperCase() === String(v.background || "").toUpperCase()));
+    }
+
+    function fitCompareFrame() {
+      const shell = document.getElementById("cmp-compare-shell");
+      const frame = document.getElementById("cmp-compare-frame");
+      const dims = state.naturalDims;
+      if (!shell || !frame || !dims || !dims.w || !dims.h) return;
+      const availW = shell.clientWidth - 8;
+      const availH = shell.clientHeight - 8;
+      if (availW <= 0 || availH <= 0) return;
+      const scale = Math.min(availW / dims.w, availH / dims.h);
+      frame.style.width = Math.max(40, Math.round(dims.w * scale)) + "px";
+      frame.style.height = Math.max(40, Math.round(dims.h * scale)) + "px";
+    }
+
+    function applyTab(tab) {
+      state.activeTab = tab;
+      cmpRoot.querySelectorAll("[data-cmp-tab]").forEach(b => {
+        const on = b.dataset.cmpTab === tab;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", String(on));
+      });
+      cmpRoot.querySelectorAll("[data-cmp-panel]").forEach(p => { p.hidden = p.dataset.cmpPanel !== tab; });
+      if (tab === "batch") applyView("batch");
+      else if (state.viewMode === "batch") applyView("split");
+    }
+
+    function applyView(v) {
+      state.viewMode = v;
+      cmpRoot.querySelectorAll("[data-cmp-view]").forEach(b => {
+        const on = b.dataset.cmpView === v;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      const sr = document.getElementById("cmp-stage-right");
+      const cmpShell = document.getElementById("cmp-compare-shell");
+      const frame = document.getElementById("cmp-compare-frame");
+      const sideGrid = document.getElementById("cmp-side-grid");
+      const grid = document.getElementById("cmp-canvas-grid");
+      const hasFile = Boolean(state.files[state.activeIdx]) || (allowEmpty && Boolean(state.previewEnc));
+      if (sr) sr.hidden = v === "batch" || state.expanded;
+      if (grid) grid.classList.toggle("is-expanded", state.expanded || v === "batch");
+      if (cmpShell) cmpShell.hidden = v === "batch";
+      if (frame) frame.hidden = !hasFile || v !== "split";
+      if (sideGrid) sideGrid.hidden = !hasFile || v !== "side";
+      if (resultsEl) resultsEl.hidden = v !== "batch";
+      if (hasFile && v === "split") requestAnimationFrame(fitCompareFrame);
+    }
+
+    function updateSplitClip() {
+      const clip = document.getElementById("cmp-before-clip");
+      const div = document.getElementById("cmp-divider");
+      if (clip) clip.style.clipPath = "inset(0 " + (100 - state.splitPct) + "% 0 0)";
+      if (div) div.style.left = state.splitPct + "%";
+    }
+
+    function renderRaceList(entries, origBytes) {
+      const list = document.getElementById("cmp-race-list");
+      const tag = document.getElementById("cmp-race-tag");
+      if (!list) return;
+      if (!entries || !entries.length) {
+        list.innerHTML = '<p class="lbl-data-empty">Load an image to benchmark WebP, JPEG, and Smart PNG side-by-side.</p>';
+        if (tag) tag.textContent = "Click to switch";
+        return;
+      }
+      const minBytes = Math.min.apply(null, entries.map(e => e.bytes));
+      const curFmt = getValues().format;
+      const best = entries.find(e => e.bytes === minBytes);
+      if (tag && best) tag.textContent = "Best: " + best.label;
+      list.innerHTML = entries.map(e => {
+        const saved = Math.round((1 - e.bytes / origBytes) * 100);
+        const isBest = e.bytes === minBytes;
+        const isCur = curFmt === e.fmt;
+        return '<button type="button" class="cmp-race-row' + (isCur ? " active" : "") + '" data-fmt-pick="' + esc(e.fmt) + '">' +
+          '<span class="cmp-race-name"><strong>' + esc(e.label) + "</strong>" + (isBest ? '<em class="cmp-best-tag">Best</em>' : "") + "</span>" +
+          '<span class="cmp-race-size"><b>' + formatBytes(e.bytes) + "</b><small>" + (saved >= 0 ? "-" + saved + "%" : "+" + Math.abs(saved) + "%") + "</small></span>" +
+        "</button>";
+      }).join("");
+      list.querySelectorAll("[data-fmt-pick]").forEach(btn => btn.addEventListener("click", () => {
+        if (fmtSel) {
+          fmtSel.value = btn.dataset.fmtPick;
+          fmtSel.dispatchEvent(new Event("st-sync"));
+        }
+        schedulePreview();
+      }));
+    }
+
+    async function computeFormatRace(p, w, h, v, req) {
+      if (!sm.hasRace) return;
+      try {
+        const baseCanvas = await sourceCanvas(p, w, h, null, null);
+        const q = v.mode === "quality" ? v.quality : 80;
+        const codecs = [
+          { fmt: "webp", label: "WebP", run: () => encodeCanvas(baseCanvas, "webp", q, v.background) },
+          { fmt: "jpeg", label: "JPEG", run: () => encodeCanvas(baseCanvas, "jpeg", q, v.background) },
+          { fmt: "png", label: v.smartPng ? "Smart PNG" : "PNG", run: () => v.smartPng && q < 96 ? quantizePngCanvas(baseCanvas, Math.round(clamp(16 + ((q - 20) / 75) * 240, 24, 256))) : encodeCanvas(baseCanvas, "png", 100, null) }
+        ];
+        if (isConvert) codecs.push({ fmt: "ico", label: "ICO (Icon)", run: () => encodeCanvas(baseCanvas, "ico", 100, null) });
+        const results = [];
+        for (const c of codecs) {
+          if (req !== state.raceReq) return;
+          try {
+            const enc = await c.run();
+            results.push({ fmt: c.fmt, label: c.label, bytes: enc.blob.size });
+          } catch (_) {}
+        }
+        if (req !== state.raceReq) return;
+        state.raceStats = results;
+        renderRaceList(results, p.bytes.length);
+      } catch (_) {}
+    }
+
+    function suffixOutputName(origName, suffix, ext) {
+      const clean = sanitizeFilename(origName || "image").replace(/\.[^.]+$/, "");
+      const sfx = String(suffix || "").replace(/[^a-zA-Z0-9._-]/g, "");
+      return clean + sfx + "." + ext;
+    }
+
+    async function updateQueueStats(opts) {
+      if (state.files.length <= 1) return;
+      for (let i = 0; i < Math.min(state.files.length, 10); i++) {
+        const f = state.files[i];
+        try {
+          const p = await prepare({ file: f, name: f.name });
+          const res = await processStudioPrepared(p, tool, opts);
+          state.queueStats.set(f, { compBytes: res.enc.blob.size, origBytes: f.size });
+          renderFileQueue();
+        } catch (_) {}
+      }
+    }
+
+    function renderReportDetails(res) {
+      const box = document.getElementById("cmp-report-list");
+      const copyBtn = document.getElementById("cmp-copy-out");
+      if (!box) return;
+      const rows = [];
+      let copyPayload = "";
+      const rep = res && res.report;
+      const txt = res && res.textOut;
+      if (tool.id === "palette" && rep && Array.isArray(rep.palette)) {
+        box.innerHTML = '<div class="cmp-palette-row">' + rep.palette.slice(0, 8).map(c =>
+          '<button type="button" class="cmp-swatch-chip" data-copy="' + esc(c.hex) + '"><i style="background:' + esc(c.hex) + '"></i><span>' + esc(c.hex) + "</span></button>"
+        ).join("") + "</div>";
+        box.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => { try { navigator.clipboard.writeText(b.dataset.copy); } catch (_) {} }));
+        copyPayload = rep.palette.map(c => c.hex).join(", ");
+      } else {
+        if (rep) {
+          if (rep.detected && rep.detected.format) rows.push(["Format", String(rep.detected.format).toUpperCase()]);
+          if (rep.detected && rep.detected.width) rows.push(["Dimensions", rep.detected.width + "×" + rep.detected.height]);
+          if (rep.detected && "hasExif" in rep.detected) rows.push(["EXIF / GPS", (rep.detected.hasExif ? "EXIF" : "No EXIF") + (rep.detected.hasGps ? " + GPS" : "")]);
+          if (rep.data) { rows.push(["QR Content", String(rep.data).slice(0, 64)]); copyPayload = String(rep.data); }
+          if (rep.bytesBefore != null) rows.push(["SVG Saved", (rep.savedPercent || 0) + "% (" + formatBytes(rep.bytesAfter) + ")"]);
+          if (rep.base64Characters != null) rows.push(["Base64 Len", rep.base64Characters.toLocaleString() + " chars"]);
+          if (rep.perceptualSimilarityPercent != null) rows.push(["Similarity", rep.perceptualSimilarityPercent + "%"]);
+          if (Array.isArray(rep.results) && rep.results[0]) { rows.push(["SHA-256", String(rep.results[0].sha256 || "").slice(0, 14) + "…"]); copyPayload = String(rep.results[0].sha256 || rep.results[0].dHash || ""); }
+          if (Array.isArray(rep.exactGroups)) rows.push(["Duplicate Groups", rep.exactGroups.length + " exact"]);
+          if (Array.isArray(rep.recommendations) && rep.recommendations[0]) rows.push(["Diagnosis", String(rep.recommendations[0]).slice(0, 56)]);
+          if (!rows.length && rep.file) rows.push(["Report", rep.file]);
+          if (!copyPayload) copyPayload = JSON.stringify(rep, null, 2);
+        }
+        if (txt && txt.text) {
+          rows.push(["Output File", txt.name]);
+          copyPayload = txt.text;
+        }
+        if (res && res.exportOut && res.exportOut.kind === "zip") rows.push(["Archive", res.exportOut.name + " · " + (res.exportOut.note || "ZIP")]);
+        if (res && res.exportOut && res.exportOut.kind === "document") rows.push(["PDF Ready", res.exportOut.note || res.exportOut.name]);
+        if (!rows.length) rows.push(["Output", res && res.noteDetail ? res.noteDetail : "Ready"]);
+        box.innerHTML = rows.slice(0, 4).map(r => "<div><span>" + esc(r[0]) + "</span><b>" + esc(String(r[1])) + "</b></div>").join("");
+      }
+      if (copyBtn) {
+        copyBtn.hidden = !copyPayload;
+        copyBtn.onclick = () => { try { navigator.clipboard.writeText(copyPayload); copyBtn.textContent = "Copied!"; setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200); } catch (_) {} };
+      }
+    }
+
+    async function refreshActivePreview() {
+      const req = ++state.previewReq;
+      const raceReq = ++state.raceReq;
+      const empty = document.getElementById("cmp-empty-stage");
+      const dlOne = document.getElementById("cmp-dl-one");
+      const activeFile = state.files[state.activeIdx];
+      const v = getValues();
+      const canRunEmpty = allowEmpty && (isGen || (tool.id === "base64" && v.mode === "decode"));
+      if (!activeFile && !canRunEmpty) {
+        state.previewEnc = null;
+        applyView(state.viewMode);
+        if (empty) empty.hidden = false;
+        if (dlOne) dlOne.disabled = true;
+        renderRaceList([], 1);
+        const sp = document.getElementById("cmp-saved-pill"); if (sp) sp.textContent = "Waiting for image";
+        const os = document.getElementById("cmp-orig-size"); if (os) os.textContent = "—";
+        const cs = document.getElementById("cmp-comp-size"); if (cs) cs.textContent = "—";
+        const sb = document.getElementById("cmp-savings-bar"); if (sb) sb.style.width = "0%";
+        const dt = document.getElementById("cmp-dims-text"); if (dt) dt.textContent = "Dimensions: —";
+        const ft = document.getElementById("cmp-fmt-text"); if (ft) ft.textContent = "Format: —";
+        const meta = document.getElementById("cmp-meta"); if (meta) meta.textContent = "Ready · 0 files";
+        return;
+      }
+      if (empty) empty.hidden = true;
+      try {
+        const p = activeFile ? await prepare({ file: activeFile, name: activeFile.name }) : null;
+        const ctxAll = sm.multi ? state.files.map(f => ({ file: f, name: f.name })) : null;
+        const res = await processStudioPrepared(p, tool, v, ctxAll);
+        if (req !== state.previewReq) return;
+
+        if (p) state.srcDims = { w: p.width, h: p.height };
+        if (activeFile) state.queueStats.set(activeFile, { compBytes: res.enc.blob.size, origBytes: res.origBytes });
+        if (state.previewOrigUrl) URL.revokeObjectURL(state.previewOrigUrl);
+        if (state.previewCompUrl) URL.revokeObjectURL(state.previewCompUrl);
+        state.previewCompUrl = URL.createObjectURL(res.enc.blob);
+        state.previewOrigUrl = activeFile ? URL.createObjectURL(activeFile) : "";
+        const dlTarget = res.exportOut && res.exportOut.blob ? res.exportOut : null;
+        if (state.dlUrl) { URL.revokeObjectURL(state.dlUrl); state.dlUrl = ""; }
+        if (dlTarget) state.dlUrl = URL.createObjectURL(dlTarget.blob);
+        state.previewEnc = {
+          blob: dlTarget ? dlTarget.blob : res.enc.blob,
+          name: dlTarget && dlTarget.name ? dlTarget.name : suffixOutputName(p ? p.name : tool.slug, v.suffix, res.enc.ext),
+          dlUrl: state.dlUrl || state.previewCompUrl,
+          w: res.w, h: res.h, fmt: res.fmt, origBytes: res.origBytes
+        };
+        state.naturalDims = { w: Math.max(1, res.w), h: Math.max(1, res.h) };
+        applyView(state.viewMode);
+        fitCompareFrame();
+
+        const origSrc = state.previewOrigUrl || state.previewCompUrl;
+        const ib = document.getElementById("cmp-img-before");
+        const ia = document.getElementById("cmp-img-after");
+        const sOrig = document.getElementById("cmp-side-orig");
+        const sComp = document.getElementById("cmp-side-comp");
+        if (ib) ib.src = origSrc;
+        if (ia) ia.src = state.previewCompUrl;
+        if (sOrig) sOrig.src = origSrc;
+        if (sComp) sComp.src = state.previewCompUrl;
+
+        const saved = res.origBytes ? Math.round((1 - res.enc.blob.size / res.origBytes) * 1000) / 10 : 0;
+        const srcW = p ? p.width : res.w, srcH = p ? p.height : res.h;
+        const tb = document.getElementById("cmp-tag-before");
+        if (tb) tb.textContent = !activeFile ? ("INPUT") : (isResize || isPresetCrop ? ("BEFORE · " + srcW + "×" + srcH) : ("BEFORE · " + formatBytes(res.origBytes)));
+        const ta = document.getElementById("cmp-tag-after");
+        if (ta) ta.textContent = isResize || isPresetCrop ? ("AFTER · " + res.w + "×" + res.h + " · " + formatBytes(res.enc.blob.size)) : ("AFTER · " + formatBytes(res.enc.blob.size));
+        const som = document.getElementById("cmp-side-orig-meta"); if (som) som.textContent = srcW + "×" + srcH + " · " + formatBytes(res.origBytes);
+        const scm = document.getElementById("cmp-side-comp-meta"); if (scm) scm.textContent = res.w + "×" + res.h + " · " + formatBytes(res.enc.blob.size) + (saved > 0 ? " (-" + saved + "%)" : "");
+
+        const os = document.getElementById("cmp-orig-size"); if (os) os.textContent = activeFile ? formatBytes(res.origBytes) : "Generated";
+        const cs = document.getElementById("cmp-comp-size"); if (cs) cs.textContent = formatBytes(dlTarget ? dlTarget.blob.size : res.enc.blob.size);
+        const sp = document.getElementById("cmp-saved-pill");
+        if (sp) sp.textContent = isPrivacy ? "EXIF & GPS Cleaned" : (isDpi ? (v.apply ? (v.dpi + " DPI Ready") : "Inspecting DPI") : (isGen || !activeFile ? (res.w + "×" + res.h + " Ready") : (res.exportOut && res.exportOut.kind === "document" ? "PDF Ready" : (res.exportOut && res.exportOut.kind === "zip" ? "ZIP Ready" : (saved >= 0 ? saved + "% smaller" : Math.abs(saved) + "% larger")))));
+        const sb = document.getElementById("cmp-savings-bar");
+        if (sb) sb.style.width = clamp(Math.round((res.enc.blob.size / Math.max(1, res.origBytes)) * 100), 4, 100) + "%";
+        const dt = document.getElementById("cmp-dims-text"); if (dt) dt.textContent = srcW + "×" + srcH + " → " + res.w + "×" + res.h + " px";
+        const ft = document.getElementById("cmp-fmt-text"); if (ft) ft.textContent = res.noteDetail;
+        renderReportDetails(res);
+
+        if (isDpi && res.report && res.report.detected) {
+          const det = res.report.detected;
+          const tDpi = clamp(Number(v.dpi) || 300, 36, 1200);
+          const ds = document.getElementById("cmp-dpi-src"); if (ds) ds.textContent = det.dpi ? det.dpi + " DPI" : "None embedded";
+          const dtg = document.getElementById("cmp-dpi-tgt"); if (dtg) dtg.textContent = tDpi + " DPI";
+          const dpr = document.getElementById("cmp-dpi-print"); if (dpr) dpr.textContent = (srcW / tDpi).toFixed(2) + '" × ' + (srcH / tDpi).toFixed(2) + '"';
+          const dck = document.getElementById("cmp-dpi-chk"); if (dck) dck.textContent = v.apply ? ("Wrote " + tDpi + " DPI ✓") : "Inspect only";
+        }
+
+        if (isPrivacy && res.metaBefore && res.metaAfter) {
+          const pe = document.getElementById("cmp-priv-exif");
+          const pg = document.getElementById("cmp-priv-gps");
+          const pi = document.getElementById("cmp-priv-icc");
+          const po = document.getElementById("cmp-priv-out");
+          if (pe) pe.textContent = res.metaBefore.hasExif ? "Found → Removed" : "None (clean)";
+          if (pg) pg.textContent = res.metaBefore.hasGps ? "Found → Removed" : "None (safe)";
+          if (pi) pi.textContent = res.metaBefore.hasIcc ? "Stripped" : "Clean";
+          if (po) po.textContent = res.metaAfter.exifRemoved ? "Verified Clean ✓" : "Notice: check codec";
+        }
+
+        if (dlOne) dlOne.disabled = false;
+        const meta = document.getElementById("cmp-meta");
+        if (meta) meta.textContent = state.files.length + " file" + (state.files.length === 1 ? "" : "s") + " · " + formatBytes(res.origBytes) + " → " + formatBytes(dlTarget ? dlTarget.blob.size : res.enc.blob.size);
+        if (statusEl) statusEl.textContent = "Live preview · " + res.w + "×" + res.h + " · " + formatBytes(dlTarget ? dlTarget.blob.size : res.enc.blob.size);
+        renderFileQueue();
+        updateSplitClip();
+        if (p && p.format !== "svg") computeFormatRace(p, res.w, res.h, v, raceReq);
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || String(err);
+      }
+    }
+
+    function schedulePreview() {
+      syncControlReadouts();
+      clearTimeout(state.previewTimer);
+      state.previewTimer = setTimeout(() => {
+        refreshActivePreview();
+        if (state.files.length > 1) updateQueueStats(getValues());
+      }, 85);
+    }
+
+    function renderFileQueue() {
+      const badge = document.getElementById("cmp-files-badge");
+      if (badge) { badge.textContent = String(state.files.length || ""); badge.hidden = !state.files.length; }
+      const samplesBox = document.getElementById("cmp-samples-box");
+      const queueBox = document.getElementById("cmp-queue-box");
+      const qList = document.getElementById("cmp-queue-list");
+      const qTitle = document.getElementById("cmp-right-queue-title");
+      const qCount = document.getElementById("cmp-right-count");
+      const clrRight = document.getElementById("cmp-clear-right");
+      const has = state.files.length > 0;
+      if (samplesBox) samplesBox.hidden = has;
+      if (queueBox) queueBox.hidden = !has;
+      if (clrRight) clrRight.hidden = !has;
+      if (zipEl) zipEl.disabled = !has;
+      if (qTitle) qTitle.textContent = has ? "Batch Queue" : "Quick Start Samples";
+      if (qCount) {
+        if (!has) { qCount.textContent = "Demo packs"; }
+        else {
+          let totO = 0, totC = 0, counted = 0;
+          state.files.forEach(f => {
+            const st = state.queueStats.get(f);
+            if (st) { totO += st.origBytes; totC += st.compBytes; counted++; }
+          });
+          const pct = counted && totO > 0 ? Math.round((1 - totC / totO) * 100) : 0;
+          qCount.textContent = counted === state.files.length && pct > 0
+            ? state.files.length + " files · -" + pct + "%"
+            : state.files.length + " image" + (state.files.length === 1 ? "" : "s");
+        }
+      }
+
+      if (filesEl) {
+        filesEl.innerHTML = has
+          ? state.files.map((f, i) => '<div class="itk-file"><span class="itk-file-name">' + esc(f.name) + "</span><span>" + formatBytes(f.size) + '</span><button type="button" class="itk-remove" data-remove="' + i + '" aria-label="Remove ' + esc(f.name) + '">&times;</button></div>').join("")
+          : '<p class="lbl-data-empty">No files loaded yet. Drop images or pick a sample pack.</p>';
+        filesEl.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", () => {
+          state.files.splice(Number(b.dataset.remove), 1);
+          state.activeIdx = Math.min(state.activeIdx, Math.max(0, state.files.length - 1));
+          renderFileQueue();
+          refreshActivePreview();
+        }));
+      }
+
+      if (qList && has) {
+        qList.innerHTML = state.files.slice(0, 6).map((f, i) => {
+          const st = state.queueStats.get(f);
+          const pct = st && st.origBytes ? Math.round((1 - st.compBytes / st.origBytes) * 100) : null;
+          const sub = st
+            ? formatBytes(st.origBytes) + " → " + formatBytes(st.compBytes) + (pct !== null ? " (" + (pct >= 0 ? "-" + pct + "%" : "+" + Math.abs(pct) + "%") + ")" : "")
+            : formatBytes(f.size);
+          return '<button type="button" class="lbl-qrow' + (i === state.activeIdx ? " active" : "") + '" data-cmp-slot="' + i + '">' +
+            '<span class="lbl-qnum">' + (i + 1) + "</span>" +
+            '<span class="lbl-qtext"><strong>' + esc(f.name) + "</strong><small>" + esc(sub) + "</small></span>" +
+          "</button>";
+        }).join("");
+        qList.querySelectorAll("[data-cmp-slot]").forEach(btn => btn.addEventListener("click", () => {
+          state.activeIdx = Number(btn.dataset.cmpSlot) || 0;
+          renderFileQueue();
+          refreshActivePreview();
+        }));
+      }
+    }
+
+    function addFiles(list) {
+      const incoming = Array.from(list || []).filter(f => f && f.size >= 0);
+      if (!incoming.length) return;
+      const startLen = state.files.length;
+      state.files = state.files.concat(incoming).slice(0, tool.maxFiles || LIMITS.maxFiles);
+      state.activeIdx = Math.max(0, Math.min(startLen, state.files.length - 1));
+      renderFileQueue();
+      refreshActivePreview();
+      if (state.files.length > 1) updateQueueStats(getValues());
+      if (statusEl) statusEl.textContent = "Loaded " + state.files.length + " file(s) · live preview updated";
+    }
+
+    async function loadDemo(kind) {
+      if (statusEl) statusEl.textContent = "Generating local demo image…";
+      if (tool.id === "svg-optimizer") {
+        const svgStr = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><!-- Sample vector graphic --><rect width="640" height="400" rx="18" fill="#eff6ff"/><circle cx="200" cy="200" r="110" fill="#173fbd"/><rect x="340" y="120" width="210" height="160" rx="16" fill="#60a5fa"/></svg>';
+        state.files = [new File([svgStr], "sample-vector.svg", { type: "image/svg+xml" })];
+      } else if (tool.id === "qr-decode") {
+        const QRCode = await loadVendor("qrcode");
+        const qCanvas = makeCanvas(400, 400);
+        await QRCode.toCanvas(qCanvas, "https://bench.progeni.live/image/", { width: 400, margin: 3 });
+        const qBlob = await blobFromCanvas(qCanvas, "image/png");
+        state.files = [new File([qBlob], "sample-qr.png", { type: "image/png" })];
+      } else if (sm.multi) {
+        const b1 = await makeDemoBlob(kind || "photo");
+        const b2 = await makeDemoBlob(kind === "product" ? "ui" : "product");
+        const demoList = [new File([b1], "mountain-sunset.png", { type: "image/png" }), new File([b2], "studio-product.png", { type: "image/png" })];
+        if (tool.id === "collage" || tool.id === "gif-studio" || tool.id === "sprite-sheet") {
+          const b3 = await makeDemoBlob("ui");
+          demoList.push(new File([b3], "dashboard-ui.png", { type: "image/png" }));
+        }
+        state.files = demoList;
+      } else {
+        const blob = await makeDemoBlob(kind || "photo");
+        const name = (kind === "product" ? "studio-product.png" : kind === "ui" ? "dashboard-ui.png" : "mountain-sunset.png");
+        state.files = [new File([blob], name, { type: "image/png" })];
+      }
+      state.activeIdx = 0;
+      if (tool.id === "compress" && fmtSel && fmtSel.value === "auto") {
+        fmtSel.value = kind === "photo" ? "jpeg" : "webp";
+        fmtSel.dispatchEvent(new Event("st-sync"));
+      }
+      renderFileQueue();
+      schedulePreview();
+    }
+
+    function setZoom(z) {
+      state.zoom = clamp(z, 50, 300);
+      if (state.zoom <= 100) { state.panX = 0; state.panY = 0; }
+      applyZoomPan();
+    }
+
+    // Draggable Before/After divider & pan when zoomed > 100%
+    const cFrame = document.getElementById("cmp-compare-frame");
+    const cDiv = document.getElementById("cmp-divider");
+    let dragMode = "", panStart = null;
+    const onPointerMove = e => {
+      if (!dragMode) return;
+      if (dragMode === "pan" && panStart) {
+        state.panX = clamp(panStart.ox + (e.clientX - panStart.x), -420, 420);
+        state.panY = clamp(panStart.oy + (e.clientY - panStart.y), -320, 320);
+        applyZoomPan();
+        return;
+      }
+      if (!cFrame) return;
+      const r = cFrame.getBoundingClientRect();
+      if (!r.width) return;
+      state.splitPct = clamp(((e.clientX - r.left) / r.width) * 100, 4, 96);
+      updateSplitClip();
+    };
+    const onPointerUp = () => { dragMode = ""; panStart = null; };
+    if (cFrame && cDiv) {
+      cFrame.addEventListener("pointerdown", e => {
+        const onHandle = e.target && (e.target.id === "cmp-handle" || e.target.id === "cmp-divider");
+        if (state.zoom > 100 && !onHandle) {
+          dragMode = "pan";
+          panStart = { x: e.clientX, y: e.clientY, ox: state.panX, oy: state.panY };
+        } else {
+          dragMode = "split";
+          onPointerMove(e);
+        }
+      });
+    }
+    const onPaste = e => {
+      const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+      const imgs = items.filter(it => it.type && it.type.indexOf("image/") === 0).map(it => it.getAsFile()).filter(Boolean);
+      if (imgs.length) addFiles(imgs);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("paste", onPaste);
+    let ro = null;
+    const shellEl = document.getElementById("cmp-compare-shell");
+    if (shellEl && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(fitCompareFrame);
+      ro.observe(shellEl);
+    }
+    state.cleanup = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("paste", onPaste);
+      if (ro) ro.disconnect();
+    };
+
+    const triggerFile = () => { if (fileEl) fileEl.click(); };
+    const wireDropTarget = el => {
+      if (!el) return;
+      el.addEventListener("click", triggerFile);
+      ["dragenter", "dragover"].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.add("drag"); }));
+      ["dragleave", "drop"].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove("drag"); }));
+      el.addEventListener("drop", e => addFiles(e.dataTransfer && e.dataTransfer.files));
+    };
+    wireDropTarget(dropEl);
+    wireDropTarget(document.getElementById("cmp-hero-drop"));
+    document.getElementById("cmp-import-btn").addEventListener("click", triggerFile);
+    document.getElementById("cmp-add-more").addEventListener("click", triggerFile);
+    document.getElementById("cmp-sample-top").addEventListener("click", () => loadDemo("photo"));
+    if (fileEl) fileEl.addEventListener("change", () => { addFiles(fileEl.files); fileEl.value = ""; });
+
+    cmpRoot.querySelectorAll("[data-cmp-tab]").forEach(b => b.addEventListener("click", () => applyTab(b.dataset.cmpTab)));
+    cmpRoot.querySelectorAll("[data-cmp-view]").forEach(b => b.addEventListener("click", () => applyView(b.dataset.cmpView)));
+    cmpRoot.querySelectorAll("[data-cmp-demo]").forEach(b => b.addEventListener("click", () => loadDemo(b.dataset.cmpDemo)));
+    cmpRoot.querySelectorAll("[data-cmp-mode]").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.cmpMode; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-cmp-rmode]").forEach(b => b.addEventListener("click", () => { state.resizeMode = b.dataset.cmpRmode; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => { state.mode = "quality"; if (qRange) qRange.value = b.dataset.q; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-kb]").forEach(b => b.addEventListener("click", () => { state.mode = "target"; if (targetKbInp) targetKbInp.value = b.dataset.kb; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-mkb]").forEach(b => b.addEventListener("click", () => { if (maxKbInp) maxKbInp.value = b.dataset.mkb; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-w]").forEach(b => b.addEventListener("click", () => { if (maxWInp) maxWInp.value = b.dataset.w; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-rpct]").forEach(b => b.addEventListener("click", () => { state.resizeMode = "percent"; if (rPctInp) rPctInp.value = b.dataset.rpct; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-rwh]").forEach(b => b.addEventListener("click", () => {
+      state.resizeMode = "pixels";
+      const pts = String(b.dataset.rwh || "").split("x");
+      if (rwInp && pts[0]) rwInp.value = pts[0];
+      if (rhInp && pts[1]) rhInp.value = pts[1];
+      schedulePreview();
+    }));
+    cmpRoot.querySelectorAll("[data-fmtpick]").forEach(b => b.addEventListener("click", () => {
+      if (fmtSel) { fmtSel.value = b.dataset.fmtpick; fmtSel.dispatchEvent(new Event("st-sync")); }
+      schedulePreview();
+    }));
+    cmpRoot.querySelectorAll("[data-cmp-bg]").forEach(b => b.addEventListener("click", () => { if (bgInp) bgInp.value = b.dataset.cmpBg; schedulePreview(); }));
+    cmpRoot.querySelectorAll("[data-cmp-preset]").forEach(b => b.addEventListener("click", () => {
+      const p = compressProfiles.find(x => x.id === b.dataset.cmpPreset);
+      if (!p) return;
+      state.mode = p.mode || "quality";
+      if (fmtSel) { fmtSel.value = p.fmt; fmtSel.dispatchEvent(new Event("st-sync")); }
+      if (p.mode === "target" && targetKbInp) targetKbInp.value = String(p.kb || 100);
+      if (qRange && p.q != null) qRange.value = String(p.q);
+      if (maxWInp) maxWInp.value = String(p.maxW || 0);
+      cmpRoot.querySelectorAll("[data-cmp-preset]").forEach(c => c.classList.toggle("active", c === b));
+      schedulePreview();
+    }));
+    cmpRoot.querySelectorAll("[data-cmp-pp]").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.cmpPp;
+      const pv = tool.presets && tool.presets[k];
+      if (presetSel) { presetSel.value = k; presetSel.dispatchEvent(new Event("st-sync")); }
+      if (pv && maxKbInp) maxKbInp.value = String(pv.targetKb || 0);
+      schedulePreview();
+    }));
+    cmpRoot.querySelectorAll("[data-cmp-ep]").forEach(b => b.addEventListener("click", () => {
+      const p = effectPresets.find(x => x.id === b.dataset.cmpEp);
+      if (!p || !p.values) return;
+      Object.entries(p.values).forEach(([k, val]) => {
+        const el = cmpRoot.querySelector('[data-opt="' + k + '"]');
+        if (!el) return;
+        if (el.type === "checkbox") el.checked = Boolean(val);
+        else el.value = String(val);
+        if (el.tagName === "SELECT") el.dispatchEvent(new Event("st-sync"));
+      });
+      cmpRoot.querySelectorAll("[data-cmp-ep]").forEach(c => c.classList.toggle("active", c.dataset.cmpEp === p.id));
+      schedulePreview();
+    }));
+    cmpRoot.querySelectorAll("[data-dpi]").forEach(b => b.addEventListener("click", () => {
+      const dEl = cmpRoot.querySelector('[data-opt="dpi"]');
+      const aEl = cmpRoot.querySelector('[data-opt="apply"]');
+      if (dEl) dEl.value = b.dataset.dpi;
+      if (aEl) aEl.checked = true;
+      schedulePreview();
+    }));
+
+    if (rwInp && rhInp && rLockEl) {
+      rwInp.addEventListener("input", () => {
+        if (rLockEl.checked && state.srcDims && Number(rwInp.value) > 0) {
+          rhInp.value = String(Math.max(1, Math.round(Number(rwInp.value) * state.srcDims.h / state.srcDims.w)));
+        }
+      });
+      rhInp.addEventListener("input", () => {
+        if (rLockEl.checked && state.srcDims && Number(rhInp.value) > 0) {
+          rwInp.value = String(Math.max(1, Math.round(Number(rhInp.value) * state.srcDims.w / state.srcDims.h)));
+        }
+      });
+    }
+    if (presetSel) {
+      presetSel.addEventListener("change", () => {
+        const pv = tool.presets && tool.presets[presetSel.value];
+        if (pv && maxKbInp) maxKbInp.value = String(pv.targetKb || 0);
+      });
+    }
+
+    cmpRoot.querySelectorAll("[data-opt], #cmp-target-kb, #cmp-target-downscale, #cmp-smart-png, #cmp-keep-smaller, #cmp-suffix").forEach(el => {
+      el.addEventListener("input", schedulePreview);
+      el.addEventListener("change", schedulePreview);
+    });
+
+    document.getElementById("cmp-dl-one").addEventListener("click", () => {
+      if (!state.previewEnc) return;
+      const a = document.createElement("a");
+      a.href = state.previewEnc.dlUrl || state.previewCompUrl; a.download = state.previewEnc.name; a.click();
+    });
+
+    const guideDrawer = document.getElementById("cmp-guide-drawer");
+    const guideBtn = document.getElementById("cmp-guide-btn");
+    const guideClose = document.getElementById("cmp-guide-close");
+    if (guideDrawer && guideBtn) {
+      const setGuide = open => {
+        guideDrawer.classList.toggle("is-open", open);
+        guideDrawer.setAttribute("aria-hidden", String(!open));
+        guideBtn.setAttribute("aria-expanded", String(open));
+      };
+      guideBtn.addEventListener("click", () => setGuide(!guideDrawer.classList.contains("is-open")));
+      if (guideClose) guideClose.addEventListener("click", () => setGuide(false));
+      guideDrawer.addEventListener("click", e => { if (e.target === guideDrawer) setGuide(false); });
+    }
+
+    document.getElementById("cmp-z-out").addEventListener("click", () => setZoom(state.zoom - 25));
+    document.getElementById("cmp-z-in").addEventListener("click", () => setZoom(state.zoom + 25));
+    document.getElementById("cmp-z-fit").addEventListener("click", () => setZoom(100));
+    document.getElementById("cmp-expand-btn").addEventListener("click", e => {
+      state.expanded = !state.expanded;
+      e.currentTarget.setAttribute("aria-pressed", String(state.expanded));
+      e.currentTarget.textContent = state.expanded ? "Dock panels" : "Expand";
+      applyView(state.viewMode);
+    });
+
+    function resetAll() {
+      state.files = []; state.queueStats.clear(); state.raceStats = []; state.activeIdx = 0; state.previewEnc = null;
+      state.zoom = 100; state.panX = 0; state.panY = 0; applyZoomPan();
+      if (state.previewOrigUrl) { URL.revokeObjectURL(state.previewOrigUrl); state.previewOrigUrl = ""; }
+      if (state.previewCompUrl) { URL.revokeObjectURL(state.previewCompUrl); state.previewCompUrl = ""; }
+      if (state.dlUrl) { URL.revokeObjectURL(state.dlUrl); state.dlUrl = ""; }
+      revokeAll(state.urls);
+      if (resultsEl) resultsEl.innerHTML = "";
+      if (statusEl) statusEl.textContent = "Ready · Zero uploads";
+      if (barEl) barEl.style.width = "0%";
+      renderFileQueue();
+      refreshActivePreview();
+    }
+    document.getElementById("itk-reset").addEventListener("click", resetAll);
+    document.getElementById("cmp-clear-right").addEventListener("click", resetAll);
+
+    async function runBatch(asZip) {
+      if (state.running) return;
+      if (!state.files.length && !(allowEmpty && state.previewEnc)) {
+        if (statusEl) statusEl.textContent = "Add an image first (or click Try sample).";
+        return;
+      }
+      if ((state.files.length <= 1 || sm.multi) && !asZip && state.previewEnc) {
+        document.getElementById("cmp-dl-one").click();
+        return;
+      }
+      state.running = true; state.controller = new AbortController();
+      runEl.disabled = true; cancelEl.hidden = false;
+      const opts = getValues();
+      const outputs = [], errors = [];
+      let totalIn = 0, totalOut = 0;
+      try {
+        for (let i = 0; i < state.files.length; i++) {
+          checkAbort({ signal: state.controller.signal });
+          const f = state.files[i];
+          try {
+            const p = await prepare({ file: f, name: f.name }, LIMITS);
+            const r = await processStudioPrepared(p, tool, opts);
+            totalIn += r.origBytes;
+            totalOut += r.enc.blob.size;
+            state.queueStats.set(f, { compBytes: r.enc.blob.size, origBytes: r.origBytes });
+            const outName = suffixOutputName(p.name, opts.suffix, r.enc.ext);
+            const saved = Math.round((1 - r.enc.blob.size / r.origBytes) * 1000) / 10;
+            outputs.push({
+              name: outName, blob: r.enc.blob, size: r.enc.blob.size, origBytes: r.origBytes,
+              saved, format: r.fmt, note: r.w + " × " + r.h + " · " + r.noteDetail
+            });
+          } catch (err) {
+            if (err && err.name === "AbortError") throw err;
+            errors.push({ name: f.name, message: err.message || String(err) });
+          }
+          const pct = Math.round(((i + 1) / state.files.length) * 100);
+          if (barEl) barEl.style.width = pct + "%";
+          if (statusEl) statusEl.textContent = "Processed " + (i + 1) + " of " + state.files.length + "…";
+        }
+        if (asZip && outputs.length) {
+          const zipEntries = await Promise.all(outputs.map(async o => ({ name: o.name, data: new Uint8Array(await o.blob.arrayBuffer()) })));
+          const z = zipResult(tool.slug + "-images.zip", zipEntries, zipEntries.length + " processed images");
+          const zu = URL.createObjectURL(z.blob); state.urls.push(zu);
+          const a = document.createElement("a"); a.href = zu; a.download = z.name; a.click();
+        }
+        if (resultsEl) {
+          const totPct = totalIn > 0 ? Math.round((1 - totalOut / totalIn) * 1000) / 10 : 0;
+          const banner = outputs.length
+            ? '<div class="cmp-batch-banner"><div><strong>Batch complete · ' + outputs.length + ' image' + (outputs.length === 1 ? "" : "s") + '</strong><span>' + formatBytes(totalIn) + " → " + formatBytes(totalOut) + " (" + (totPct >= 0 ? totPct + "% total savings" : Math.abs(totPct) + "% larger") + ')</span></div><button type="button" class="btn btn-sm" id="cmp-batch-zip-dl">Download ZIP</button></div>'
+            : "";
+          resultsEl.innerHTML = banner + '<div class="itk-result-list">' + outputs.map(r => {
+            const u = URL.createObjectURL(r.blob); state.urls.push(u);
+            return '<article class="itk-result"><a class="itk-thumb" href="' + u + '" download="' + esc(r.name) + '"><img src="' + u + '" alt="' + esc(r.name) + '"></a><div class="itk-result-body"><strong>' + esc(r.name) + "</strong><span>" + formatBytes(r.origBytes) + " → " + formatBytes(r.size) + " (" + (r.saved >= 0 ? "-" + r.saved + "%" : "+" + Math.abs(r.saved) + "%") + ")</span><p>" + esc(r.note) + '</p><a class="btn btn-sm" href="' + u + '" download="' + esc(r.name) + '">Download</a></div></article>';
+          }).join("") + "</div>" + (errors.length ? '<div class="itk-errors"><h3>Failed</h3><ul>' + errors.map(e => "<li>" + esc(e.name) + ": " + esc(e.message) + "</li>").join("") + "</ul></div>" : "");
+          const bz = document.getElementById("cmp-batch-zip-dl");
+          if (bz) bz.addEventListener("click", () => runBatch(true));
+        }
+        renderFileQueue();
+        if (outputs.length > 1 && !asZip) applyView("batch");
+        if (statusEl) statusEl.textContent = "Done · " + outputs.length + " exported (" + formatBytes(totalIn) + " → " + formatBytes(totalOut) + ").";
+      } catch (err) {
+        if (statusEl) statusEl.textContent = "Failed: " + (err.message || err);
+      } finally {
+        state.running = false; state.controller = null;
+        runEl.disabled = false; cancelEl.hidden = true;
+      }
+    }
+
+    runEl.addEventListener("click", () => runBatch(false));
+    zipEl.addEventListener("click", () => runBatch(true));
+    document.getElementById("cmp-run-tab").addEventListener("click", () => runBatch(false));
+    document.getElementById("cmp-zip-tab").addEventListener("click", () => runBatch(true));
+    cancelEl.addEventListener("click", () => { if (state.controller) state.controller.abort(); });
+
+    syncControlReadouts();
+    renderFileQueue();
+    refreshActivePreview();
+  }
+
   function mountTool(id) {
     if (typeof document === "undefined") return;
     const config = cfg();
@@ -2770,6 +4675,7 @@
       return;
     }
     setMeta(tool);
+    if (IMAGE_STUDIO_IDS.has(tool.id)) return mountImageStudioPro(tool, app);
     if (tool.status === "unavailable" || tool.status === "deferred" || tool.status === "blocked") {
       app.innerHTML = '<section class="tool-head"><span class="eyebrow">Bench Image Toolkit</span><h1><span class="tool-head-icon" data-icon="' + esc(iconName(tool)) + '" aria-hidden="true">' + iconSvg(tool) + '</span>' + esc(tool.name) + '</h1><p>' + esc(tool.summary) + "</p></section>" + toolQuickAnswer(tool) +
         '<section class="toolbox itk-panel"><div class="itk-status warn"><strong>Status: ' + esc(statusLabel(tool.status)) + "</strong><p>" + esc(tool.reason || "This tool is not available.") + "</p></div>" +
@@ -2979,6 +4885,15 @@
     document.addEventListener("keydown", state.onKey);
     renderFiles();
     setStatus("Ready. Processing happens locally in this tab.", 0);
+    if (typeof window !== "undefined" && window.ProWorkbench) {
+      window.ProWorkbench.mount({
+        title: tool.name,
+        badge: "Zero uploads",
+        chipText: (tool.inputs || []).slice(0, 4).join(" · ") || "Image tool",
+        backHref: "/image/",
+        backLabel: "Image tools"
+      });
+    }
   }
 
   function mountHub() {
@@ -3022,104 +4937,26 @@
     document.title = "Image Studio: batch resize, convert and watermark | Bench";
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) canonical.href = (config.SITE_URL || "https://bench.progeni.live") + "/image/studio/";
-    app.innerHTML = pageBreadcrumb("Image Studio", { label: "Image toolkit", url: "/image/" }) +
-      '<section class="tk-hero tk-hero--studio"><div class="tk-hero-main">' +
-      '<section class="tool-head itk-head tk-head"><span class="eyebrow">Bench Image Toolkit · Studio</span><h1>Image Studio</h1><p>A three-step batch recipe for real work: upload, choose one set of export settings, download every result or a ZIP. No account and no upload.</p><div class="itk-meta tk-stats"><span class="itk-chip">Up to ' + esc(LIMITS.maxFiles) + ' files</span><span class="itk-chip">WebP, JPEG or PNG</span><span class="itk-chip">Optional square crop</span></div><div class="tk-actions"><a class="btn" href="#studio-workspace">Open the workspace</a><a class="btn secondary" href="/image/">Back to all image tools</a></div></section>' +
-      '</div><aside class="tk-hero-side" aria-label="Studio highlights"><span class="tk-trust-pill"><span aria-hidden="true">&#128274;</span> 100% local · no upload · no signup</span>' +
-      '<section class="tk-start-card"><span class="tk-kicker">Three steps</span><h2>One recipe, every file</h2><ol class="tk-step-list"><li><b>01</b> Add images</li><li><b>02</b> Choose a recipe</li><li><b>03</b> Export results</li></ol></section>' +
-      '<section class="tk-start-card tk-start-card--quiet"><span class="tk-kicker">Need one file only?</span><p>Use a single-purpose tool for a one-off crop, convert or compression job.</p><a href="/image/resize/">Open Resize Image <span aria-hidden="true">→</span></a></section></aside></section>' +
-      studioQuickAnswerHtml() +
-      '<section class="tk-section-head" id="studio-workspace"><div><span class="tk-kicker">Workspace</span><h2>Prepare a consistent batch</h2></div><p>Add images on the left, choose one recipe, then download every result on the right.</p></section>' +
-      '<section class="itk tk-studio-shell"><div class="itk-grid"><div class="itk-panel itk-controls tk-panel">' +
-      '<span class="tk-step-badge">01</span><h2>Add images</h2><div id="studio-drop" class="drop" role="button" tabindex="0"><strong>Drop images here</strong><span>or click to browse · up to ' + esc(LIMITS.maxFiles) + ' files</span><input id="studio-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/avif,image/svg+xml,.svg,.tif,.tiff" multiple hidden></div><div id="studio-files" class="itk-files"></div>' +
-      '<span class="tk-step-badge">02</span><h2>Recipe</h2><form id="studio-form" class="itk-options">' +
-      '<div class="itk-field"><label for="studio-format">Output format</label><select id="studio-format" data-opt="format"><option value="webp">WebP</option><option value="jpeg">JPEG</option><option value="png">PNG</option></select></div>' +
-      '<div class="itk-field"><label for="studio-width">Maximum width (0 = original)</label><input id="studio-width" type="number" data-opt="maxWidth" min="0" max="12000" value="1600"></div>' +
-      '<div class="itk-field itk-field-check"><label class="itk-check"><input id="studio-square" type="checkbox" data-opt="square"> <span>Crop to a centred square</span></label></div>' +
-      '<div class="itk-field"><label for="studio-watermark">Text watermark (blank = none)</label><input id="studio-watermark" type="text" data-opt="watermark" value=""></div>' +
-      '<div class="itk-field"><label for="studio-quality">Quality</label><span class="itk-range"><input id="studio-quality" type="range" data-opt="quality" min="30" max="100" step="1" value="82"><output id="studio-quality-out">82</output></span></div>' +
-      '</form><div class="itk-actions"><button class="btn btn-lg" id="studio-run" type="button">Run recipe</button><button class="btn secondary" id="studio-reset" type="button">Reset</button></div>' +
-      '<div class="itk-progress"><div class="itk-bar"><span id="studio-bar"></span></div><p id="studio-status">Ready. Every export is computed in this tab.</p></div>' +
-      '</div><div class="itk-panel itk-output tk-panel"><span class="tk-step-badge">03</span><h2>Results</h2><div id="studio-results" class="itk-results"><div class="itk-empty"><strong>No results yet</strong><span>Add images and run the recipe.</span></div></div></div></div></section>' +
-      '<section class="seo-section tk-seo"><span class="tk-kicker">Details</span><h2>What the Studio does</h2><p>The Studio applies one deterministic recipe to a batch: optional centred square crop, proportional resize, optional visible text watermark, then encoding to WebP, JPEG or PNG. It re-encodes pixels, so EXIF and GPS are not copied. It does not use AI upscaling, background removal or cloud processing.</p><h2>Limits</h2><p>Each file is limited to 50 MB and 40 megapixels. Larger batches stay in memory and should be run in groups. WebP encoding is available in all current browsers; if a browser refuses an encoder, choose JPEG or PNG. Watermarks are visible text only.</p></section>';
-
-    const state = { files: [], urls: [], running: false };
-    active = state;
-    const fileEl = document.getElementById("studio-file"), dropEl = document.getElementById("studio-drop");
-    const filesEl = document.getElementById("studio-files"), resultsEl = document.getElementById("studio-results");
-    const statusEl = document.getElementById("studio-status"), barEl = document.getElementById("studio-bar");
-    const runEl = document.getElementById("studio-run");
-    function renderFiles() {
-      filesEl.innerHTML = state.files.map(function (f, i) {
-        return '<div class="itk-file"><span class="itk-file-name">' + esc(f.name) + "</span><span>" + formatBytes(f.size) + '</span><button type="button" class="itk-remove" data-remove="' + i + '" aria-label="Remove ' + esc(f.name) + '">&times;</button></div>';
-      }).join("");
-      filesEl.querySelectorAll("[data-remove]").forEach(function (b) { b.addEventListener("click", function () { state.files.splice(Number(b.dataset.remove), 1); renderFiles(); }); });
-    }
-    function addFiles(list) { state.files = state.files.concat(Array.from(list || [])).slice(0, 30); renderFiles(); }
-    if (fileEl) fileEl.addEventListener("change", function () { addFiles(fileEl.files); fileEl.value = ""; });
-    if (dropEl) {
-      dropEl.addEventListener("click", function () { fileEl.click(); });
-      dropEl.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileEl.click(); } });
-      ["dragenter", "dragover"].forEach(function (ev) { dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add("drag"); }); });
-      ["dragleave", "drop"].forEach(function (ev) { dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove("drag"); }); });
-      dropEl.addEventListener("drop", function (e) { addFiles(e.dataTransfer && e.dataTransfer.files); });
-    }
-    document.getElementById("studio-quality").addEventListener("input", function (e) { document.getElementById("studio-quality-out").textContent = e.target.value; });
-    document.getElementById("studio-reset").addEventListener("click", function () {
-      state.files = []; renderFiles(); revokeAll(state.urls);
-      resultsEl.innerHTML = '<div class="itk-empty"><strong>No results yet</strong><span>Add images and run the recipe.</span></div>';
-      statusEl.textContent = "Ready. Every export is computed in this tab."; barEl.style.width = "0%";
-    });
-    function values() {
-      return { format: document.getElementById("studio-format").value, maxWidth: Number(document.getElementById("studio-width").value) || 0, square: document.getElementById("studio-square").checked, watermark: document.getElementById("studio-watermark").value.trim(), quality: Number(document.getElementById("studio-quality").value) || 82 };
-    }
-    runEl.addEventListener("click", async function () {
-      if (state.running) return;
-      if (!state.files.length) { statusEl.textContent = "Add at least one image first."; return; }
-      state.running = true; runEl.disabled = true;
-      const v = values(); const outputs = [], errors = [];
-      revokeAll(state.urls);
-      resultsEl.innerHTML = '<div class="itk-empty"><strong>Processing…</strong><span>Decoding, cropping and encoding locally.</span></div>';
-      for (let i = 0; i < state.files.length; i++) {
-        const file = state.files[i];
-        try {
-          statusEl.textContent = "Processing " + (i + 1) + " of " + state.files.length + "…";
-          barEl.style.width = Math.round(i / state.files.length * 100) + "%";
-          const p = await prepare({ file, name: file.name }); await decodePrepared(p);
-          let w = v.maxWidth > 0 ? Math.min(p.width, v.maxWidth) : p.width;
-          let h = Math.round(w * p.height / p.width);
-          let canvas;
-          if (v.square) {
-            const side = Math.min(p.width, p.height);
-            const sx = (p.width - side) / 2, sy = (p.height - side) / 2;
-            canvas = makeCanvas(Math.min(w, h) || side, Math.min(w, h) || side);
-            ctx2d(canvas).drawImage(p.drawable, sx, sy, side, side, 0, 0, canvas.width, canvas.height);
-          } else {
-            canvas = drawToCanvas(p.drawable, w, h, v.format === "jpeg" ? "#ffffff" : null);
-          }
-          if (v.watermark) {
-            const cx = ctx2d(canvas);
-            const size = Math.max(12, Math.round(canvas.width * 0.045));
-            cx.font = "700 " + size + "px system-ui, sans-serif";
-            cx.textAlign = "right"; cx.textBaseline = "bottom"; cx.globalAlpha = 0.55; cx.fillStyle = "#ffffff";
-            cx.strokeStyle = "rgba(0,0,0,.45)"; cx.lineWidth = Math.max(1, size / 10);
-            const x = canvas.width - size, y = canvas.height - size;
-            cx.strokeText(v.watermark, x, y); cx.fillText(v.watermark, x, y);
-            cx.globalAlpha = 1;
-          }
-          const enc = await encodeCanvas(canvas, v.format, v.quality, v.format === "jpeg" ? "#ffffff" : null);
-          const blob = enc.blob;
-          const url = URL.createObjectURL(blob); state.urls.push(url);
-          outputs.push({ name: outputName(p.name, "studio", enc.ext), blob, url, size: blob.size, format: enc.format, note: canvas.width + " x " + canvas.height + ", " + formatBytes(blob.size) + ", metadata removed by re-encoding." });
-        } catch (err) { errors.push({ name: file.name, message: err.message || String(err) }); }
-      }
-      resultsEl.innerHTML = outputs.map(function (r) {
-        return '<article class="itk-result"><a class="itk-thumb" href="' + r.url + '" download="' + esc(r.name) + '"><img src="' + r.url + '" alt="Result preview: ' + esc(r.name) + '" loading="lazy"></a><div class="itk-result-body"><strong>' + esc(r.name) + "</strong><span>" + formatBytes(r.size) + " · " + esc(r.format) + "</span><p>" + esc(r.note) + '</p><a class="btn btn-sm" href="' + r.url + '" download="' + esc(r.name) + '">Download</a></div></article>';
-      }).join("") + (errors.length ? '<div class="itk-errors"><h3>Files that failed</h3><ul>' + errors.map(e => "<li><strong>" + esc(e.name) + ":</strong> " + esc(e.message) + "</li>").join("") + "</ul></div>" : "");
-      barEl.style.width = "100%";
-      statusEl.textContent = "Done. " + outputs.length + " exported" + (errors.length ? ", " + errors.length + " failed" : "") + ".";
-      runEl.disabled = false; state.running = false;
-    });
+    const studioTool = {
+      id: "studio",
+      slug: "studio",
+      name: "Image Studio",
+      summary: "Apply one batch recipe—resize, square crop, watermark, and convert up to " + LIMITS.maxFiles + " images locally.",
+      category: "edit",
+      status: "implemented",
+      maxFiles: LIMITS.maxFiles,
+      inputs: ["JPEG", "PNG", "WebP", "AVIF", "SVG"],
+      outputs: ["WebP", "JPEG", "PNG"],
+      action: "Run Recipe",
+      options: [
+        { key: "format", label: "Output format", type: "select", value: "webp", options: [{ value: "webp", label: "WebP" }, { value: "jpeg", label: "JPEG" }, { value: "png", label: "PNG" }] },
+        { key: "maxWidth", label: "Max width (0 = original)", type: "number", value: 1600, min: 0, max: 12000, step: 10 },
+        { key: "quality", label: "Quality", type: "range", value: 82, min: 30, max: 100, step: 1 },
+        { key: "square", label: "Crop to a centred square", type: "checkbox", value: false },
+        { key: "watermark", label: "Text watermark (blank = none)", type: "text", value: "" }
+      ]
+    };
+    return mountImageStudioPro(studioTool, app);
   }
 
   return Object.assign({ core, LIMITS, PROCESSORS, mountTool, mountHub, mountStudio, unmount, cleanup: unmount }, core);

@@ -19,6 +19,7 @@ const site = require('../config/site.config.js');
 const seo = require('../../scripts/seo.js');
 const C = require('../config/image-tools.config.js');
 const chrome = require('../../scripts/site-chrome.js');
+const brand = require('../../scripts/brand.js');
 const icons = require('../core/icons.js');
 const seoCopy = require('../../scripts/seo-copy.js');
 
@@ -130,8 +131,8 @@ function shell(title, desc, canonicalUrl, body, opts) {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">${headExtras(title, desc, canonicalUrl, opts)}
-</head>
-<body><a class="skip-link" href="#app">Skip to main content</a>
+${opts.proWorkbench ? `  <link rel="stylesheet" href="${brand.toolStylesHref}">\n` : ''}</head>
+<body${opts.proWorkbench ? ' class="pro-tool-page pro-workbench pro-workbench-tool"' : ''}><a class="skip-link" href="#app">Skip to main content</a>
 ${chrome.siteHeader({ active: 'image' })}
 
 <main id="app" class="container tk-page tk-page--image" tabindex="-1">
@@ -155,6 +156,7 @@ ${chrome.siteFooter({
 <script src="/seo-copy.js"></script>
 <script src="/utils.js"></script>
 <script src="/icons.js"></script>
+<script src="/workbench.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
@@ -532,7 +534,7 @@ function generateHubHtml() {
 function generateStudioHtml() {
   const title = 'Image Studio: batch resize and convert | Bench';
   const desc = 'Batch resize, convert and compress images locally in your browser. Choose one export recipe, download every result or a ZIP. No uploads.';
-  return shell(title, desc, `${SITE_URL}/image/studio/`, studioBody(), { schema: studioSchema() });
+  return shell(title, desc, `${SITE_URL}/image/studio/`, studioBody(), { schema: studioSchema(), proWorkbench: true });
 }
 
 function generateToolHtml(tool) {
@@ -540,7 +542,8 @@ function generateToolHtml(tool) {
   const desc = seoCopy.forTool(tool, 'image').seoDescription;
   return shell(title, desc, publicUrl(tool), toolBody(tool), {
     schema: toolSchema(tool),
-    noindex: tool.status === 'experimental'
+    noindex: tool.status === 'experimental',
+    proWorkbench: true
   });
 }
 

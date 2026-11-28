@@ -55,7 +55,88 @@
     ]}
   };
 
+  const MANUAL_PRESETS = {
+    us: [
+      { tpl: "Alex Morgan", size: 10, bold: true, italic: false, align: "left", transform: "none" },
+      { tpl: "742 Evergreen Terrace", size: 9, bold: false, italic: false, align: "left", transform: "none" },
+      { tpl: "Springfield, IL 62704", size: 9, bold: false, italic: false, align: "left", transform: "none" }
+    ],
+    eu: [
+      { tpl: "Alex Morgan", size: 10, bold: true, italic: false, align: "left", transform: "none" },
+      { tpl: "Hauptstrasse 12", size: 9, bold: false, italic: false, align: "left", transform: "none" },
+      { tpl: "10115 Berlin", size: 9, bold: false, italic: false, align: "left", transform: "none" }
+    ],
+    ret: [
+      { tpl: "Alex Morgan", size: 7.5, bold: false, italic: false, align: "left", transform: "none" },
+      { tpl: "742 Evergreen Terrace", size: 7.5, bold: false, italic: false, align: "left", transform: "none" },
+      { tpl: "Springfield, IL 62704", size: 7.5, bold: false, italic: false, align: "left", transform: "none" }
+    ],
+    badge: [
+      { tpl: "Alex Morgan", size: 14, bold: true, italic: false, align: "center", transform: "none" },
+      { tpl: "Operations Lead", size: 10, bold: false, italic: false, align: "center", transform: "none" },
+      { tpl: "Northstar Supply", size: 9, bold: false, italic: false, align: "center", transform: "none" }
+    ],
+    single: [
+      { tpl: "Alex Morgan", size: 10, bold: false, italic: false, align: "left", transform: "none" }
+    ],
+    blank: [
+      { tpl: "", size: 10, bold: false, italic: false, align: "left", transform: "none" }
+    ]
+  };
+
   const LS_KEY = "progeni-label-preset-v1";
+
+  const SAMPLE_HEADERS = ["First", "Last", "Street", "City", "State", "Zip", "Title", "Company", "Name"];
+  const SAMPLE_ROWS = [
+    ["Alex", "Morgan", "742 Evergreen Terrace", "Springfield", "IL", "62704", "Operations Lead", "Northstar Supply", "Alex Morgan"],
+    ["Priya", "Nair", "1280 Market Street, Ste 4B", "San Francisco", "CA", "94102", "Product Manager", "Veridian Labs", "Priya Nair"],
+    ["Daniel", "Kim", "415 Pinewood Ave", "Austin", "TX", "78701", "Creative Director", "Oak & Brass Co.", "Daniel Kim"],
+    ["Sofia", "Reyes", "92 Cedar Crest Rd", "Seattle", "WA", "98101", "Packaging Lead", "Cascade Roasters", "Sofia Reyes"],
+    ["Marcus", "Bennett", "310 Elmhurst Blvd", "Chicago", "IL", "60611", "Logistics Lead", "Harbor Freight", "Marcus Bennett"],
+    ["Hannah", "Patel", "58 Maplewood Way", "Boston", "MA", "02116", "Event Coordinator", "Beacon Events", "Hannah Patel"]
+  ];
+
+  const SAMPLE_PACKS = {
+    addresses: {
+      title: "US Mailing List",
+      sub: "6 customer addresses · 3-line",
+      fileName: "sample-addresses.csv",
+      headers: SAMPLE_HEADERS,
+      rows: SAMPLE_ROWS,
+      lines: PRESETS.us.lines
+    },
+    badges: {
+      title: "Event Badges",
+      sub: "6 attendees · Badge 5390",
+      fileName: "sample-badges.csv",
+      headers: SAMPLE_HEADERS,
+      rows: SAMPLE_ROWS,
+      template: "badge5390",
+      lines: PRESETS.badge.lines
+    },
+    inventory: {
+      title: "SKU / Bin Tags",
+      sub: "6 warehouse tags · numbered",
+      fileName: "sample-inventory.csv",
+      headers: ["SKU", "Item", "Bin", "Qty"],
+      rows: [
+        ["SKU-1042", 'Brass Packing Tape 2"', "AISLE A-04", "48 rolls"],
+        ["SKU-2089", 'Kraft Mailer 9×12"', "AISLE B-11", "120 pcs"],
+        ["SKU-3310", "Thermal Rolls 4×6", "AISLE B-14", "24 rolls"],
+        ["SKU-4105", 'Fragile Warning 2×3"', "AISLE C-02", "500 pcs"],
+        ["SKU-5590", "Bubble Pouch 6×8", "AISLE C-09", "200 pcs"],
+        ["SKU-6721", "Tamper Seal Strip", "AISLE D-01", "350 pcs"]
+      ],
+      template: "avery5160",
+      lines: [
+        { tpl: "{{SKU}} · {{Bin}}", size: 10.5, bold: true, italic: false, align: "left", transform: "upper" },
+        { tpl: "{{Item}}", size: 9, bold: false, italic: false, align: "left", transform: "none" },
+        { tpl: "Qty: {{Qty}} · Tag #{{seq:3}}", size: 8.5, bold: false, italic: false, align: "left", transform: "none" }
+      ]
+    }
+  };
+
+  const SWATCHES = ["#000000", "#173fbd", "#dc2626", "#047857", "#7c3aed"];
 
   const clone = v => JSON.parse(JSON.stringify(v));
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -69,16 +150,19 @@
     custom: { region: "letter", lw: 60, lh: 25, cols: 3, rows: 10, mX: 5, gX: 3, mY: 10, gY: 3 },
     offX: 0, offY: 0,
     headers: [], rows: [], fileName: "",
-    lines: clone(PRESETS.us.lines),
+    lines: clone(MANUAL_PRESETS.us),
     font: { family: "Arial", valign: "middle", color: "#000000", overflow: "shrink" },
-    repeat: "1",
+    repeat: "1", fillManual: false,
     guides: true, exportGuides: false,
-    page: 0, zoom: 100
+    page: 0, zoom: 100, viewMode: "split"
   };
 
   const hist = { stack: [], index: -1 };
   let root = null;
   let activeLine = 0;
+  let editingRawLine = -1;
+  let activeTab = "design";
+  let selectedSlot = 0;
   let renderQueued = false;
   let flashTimer = 0;
   let _meas = null;
@@ -216,7 +300,9 @@
 
   function dataLabels(T) {
     const rows = state.rows;
-    if (!rows.length) return [null]; // manual mode: single label from builder text
+    if (!rows.length) {
+      return state.fillManual ? Array.from({ length: T.cols * T.rows }, () => null) : [null];
+    }
     const rep = state.repeat;
     if (rep === "first") return Array.from({ length: T.cols * T.rows }, () => rows[0]);
     const k = clamp(parseInt(rep, 10) || 1, 1, 4);
@@ -308,23 +394,68 @@
 
   /* ---------------------------------------------------------------- canvas */
 
+  function isGhostSample(L) {
+    if (state.rows.length) return false;
+    const hasTokens = state.lines.some(ln => /\{\{[^{}]+\}\}/.test(ln.tpl));
+    if (!hasTokens) return false;
+    const first = L.labels[0] || [];
+    return !first.some(l => /[A-Za-z0-9]/.test(l.text));
+  }
+
+  function buildGhostLabel(L) {
+    const T = L.T;
+    const pad = L.pad;
+    const innerW = L.innerW;
+    const texts = state.lines.map(ln =>
+      applyTransform(resolveLine(ln.tpl, SAMPLE_ROWS[0], SAMPLE_HEADERS, 0, SAMPLE_ROWS.length), ln.transform)
+    );
+    const hs = texts.map((_, i) => Math.max(1.2, state.lines[i].size * 25.4 / 72 * 1.18));
+    const contentH = hs.reduce((a, b) => a + b, 0);
+    let y0;
+    if (state.font.valign === "top") y0 = pad;
+    else if (state.font.valign === "bottom") y0 = T.lh - pad - contentH;
+    else y0 = (T.lh - contentH) / 2;
+    y0 = Math.max(pad, Math.min(y0, Math.max(pad, T.lh - pad - contentH)));
+    let y = y0;
+    return texts.map((t, i) => {
+      const ln = state.lines[i];
+      const ax = ln.align === "center" ? pad + innerW / 2 : ln.align === "right" ? pad + innerW : pad;
+      const o = { text: t, size: ln.size, bold: ln.bold, italic: ln.italic, align: ln.align, ax: ax, y: y, w: innerW, h: hs[i] };
+      y += hs[i];
+      return o;
+    });
+  }
+
   function drawPage(ctx, L, pageIndex, pxPerMm, opts) {
     opts = opts || {};
+    const ghost = !!opts.preview && isGhostSample(L);
+    const ghostItem = ghost ? buildGhostLabel(L) : null;
+    const slot = clamp(selectedSlot, 0, Math.max(0, L.capacity - 1));
     ctx.save();
     ctx.setTransform(pxPerMm, 0, 0, pxPerMm, 0, 0);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, L.S.w, L.S.h);
     if (opts.guides) {
       ctx.save();
-      ctx.strokeStyle = "rgba(100,116,139,.6)";
+      ctx.strokeStyle = "rgba(100,116,139,.48)";
       ctx.lineWidth = 0.25;
       ctx.setLineDash([1.6, 1.2]);
       L.rects.forEach(r => ctx.strokeRect(r.x, r.y, r.w, r.h));
       ctx.restore();
     }
+    if (opts.preview && L.rects[slot]) {
+      const rs = L.rects[slot];
+      ctx.save();
+      ctx.strokeStyle = "rgba(23, 63, 189, 0.62)";
+      ctx.fillStyle = "rgba(238, 244, 255, 0.36)";
+      ctx.lineWidth = 0.45;
+      ctx.fillRect(rs.x, rs.y, rs.w, rs.h);
+      ctx.strokeRect(rs.x, rs.y, rs.w, rs.h);
+      ctx.restore();
+    }
     const start = pageIndex * L.capacity;
     for (let i = 0; i < L.capacity; i++) {
-      const item = L.labels[start + i];
+      const item = ghost ? (state.fillManual || i === slot ? ghostItem : null) : L.labels[start + i];
       if (!item || !item.length) continue;
       const r = L.rects[i];
       ctx.save();
@@ -336,11 +467,61 @@
         ctx.font = (l.italic ? "italic " : "") + (l.bold ? "700 " : "400 ") + (l.size * 25.4 / 72) + "px " + state.font.family;
         ctx.textAlign = l.align || "left";
         ctx.textBaseline = "top";
-        ctx.fillStyle = state.font.color;
+        ctx.fillStyle = ghost ? "rgba(15, 23, 42, 0.42)" : state.font.color;
         ctx.fillText(l.text, r.x + l.ax, r.y + l.y);
       });
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  function drawSingleLabel(ctx, L, canvas) {
+    const T = L.T;
+    const ghost = isGhostSample(L);
+    const slot = clamp(selectedSlot, 0, Math.max(0, L.capacity - 1));
+    const idx = state.page * L.capacity + slot;
+    const item = ghost ? buildGhostLabel(L) : (L.labels[idx] || L.labels[0] || []);
+    const marginMm = 4;
+    const totalW = T.lw + marginMm * 2;
+    const totalH = T.lh + marginMm * 2;
+    const pxPerMm = clamp(820 / T.lw, 4, 14);
+    canvas.width = Math.round(totalW * pxPerMm);
+    canvas.height = Math.round(totalH * pxPerMm);
+
+    ctx.save();
+    ctx.setTransform(pxPerMm, 0, 0, pxPerMm, 0, 0);
+    ctx.clearRect(0, 0, totalW, totalH);
+
+    // Label card with crisp cut border
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(marginMm, marginMm, T.lw, T.lh);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 0.35;
+    ctx.strokeRect(marginMm, marginMm, T.lw, T.lh);
+
+    // Safe zone guide
+    if (state.guides) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(23, 63, 189, 0.32)";
+      ctx.lineWidth = 0.22;
+      ctx.setLineDash([1.1, 0.9]);
+      ctx.strokeRect(marginMm + L.pad, marginMm + L.pad, T.lw - L.pad * 2, T.lh - L.pad * 2);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(marginMm, marginMm, T.lw, T.lh);
+    ctx.clip();
+    item.forEach(l => {
+      if (!l.text) return;
+      ctx.font = (l.italic ? "italic " : "") + (l.bold ? "700 " : "400 ") + (l.size * 25.4 / 72) + "px " + state.font.family;
+      ctx.textAlign = l.align || "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = ghost ? "rgba(15, 23, 42, 0.46)" : state.font.color;
+      ctx.fillText(l.text, marginMm + l.ax, marginMm + l.y);
+    });
+    ctx.restore();
     ctx.restore();
   }
 
@@ -598,9 +779,14 @@
     state.rows = rows.map(r => { const out = r.slice(); while (out.length < headers.length) out.push(""); return out.slice(0, headers.length); });
     state.fileName = source || "data";
     state.page = 0;
+    selectedSlot = 0;
+    editingRawLine = -1;
+    if (!state.lines.some(ln => /\{\{[^{}]+\}\}/.test(ln.tpl))) {
+      wizard(true);
+    }
     renderBuilder(); renderData();
     commit(); render();
-    flash("Loaded " + rows.length + " rows x " + headers.length + " columns" + (skipped ? " (" + skipped + " empty rows skipped)" : ""));
+    flash("Loaded " + rows.length + " rows × " + headers.length + " columns" + (skipped ? " (" + skipped + " empty rows skipped)" : ""));
   }
 
   function addCsv(text, name) {
@@ -614,9 +800,14 @@
     state.rows = [];
     state.fileName = "";
     state.page = 0;
+    selectedSlot = 0;
+    editingRawLine = -1;
+    if (state.lines.some(ln => /\{\{[^{}]+\}\}/.test(ln.tpl))) {
+      state.lines = clone(MANUAL_PRESETS.us);
+    }
     renderBuilder(); renderData();
     commit(); render();
-    flash("Data cleared - back to Manual mode (builder prints 1 label)");
+    flash("Switched back to Manual mode");
   }
 
   function sortRows(dir) {
@@ -657,9 +848,9 @@
 
   /* ---------------------------------------------------------------- wizard / presets */
 
-  function wizard() {
+  function wizard(silent) {
     const H = state.headers;
-    if (!H.length) { flash("Load a CSV or paste rows first - the wizard reads column names"); return; }
+    if (!H.length) { flash("Load a CSV or pick a Sample Pack first to match columns"); return; }
     const find = keys => H.findIndex(h => {
       const n = String(h).toLowerCase().replace(/[^a-z0-9]/g, "");
       return keys.some(k => n === k || (k.length > 3 && n.includes(k)));
@@ -674,52 +865,101 @@
     const zip = find(["zipcode", "zip", "postalcode", "postal", "pincode"]);
     const phone = find(["phone", "mobile", "tel", "cell"]);
 
-    let line1;
-    if (first >= 0 && last >= 0) line1 = "{{" + H[first] + "}} {{" + H[last] + "}}";
-    else if (name >= 0) line1 = "{{" + H[name] + "}}";
-    else line1 = "{{First}} {{Last}}";
+    if (first < 0 && last < 0 && name < 0 && street < 0 && city < 0 && st < 0 && zip < 0) {
+      state.lines = H.slice(0, 3).map((h, i) => ({
+        tpl: "{{" + h + "}}", size: i === 0 ? 10 : 9, bold: i === 0, italic: false, align: "left", transform: "none"
+      }));
+    } else {
+      let line1;
+      if (first >= 0 && last >= 0) line1 = "{{" + H[first] + "}} {{" + H[last] + "}}";
+      else if (name >= 0) line1 = "{{" + H[name] + "}}";
+      else line1 = "{{" + H[0] + "}}";
 
-    let line2 = street >= 0 ? "{{" + H[street] + "}}" : "{{Street}}";
-    if (addr2 >= 0) line2 += " {{" + H[addr2] + "}}";
+      let line2 = street >= 0 ? "{{" + H[street] + "}}" : (H[1] ? "{{" + H[1] + "}}" : "");
+      if (addr2 >= 0) line2 += (line2 ? " " : "") + "{{" + H[addr2] + "}}";
 
-    let line3 = "";
-    if (city >= 0) line3 += "{{" + H[city] + "}}";
-    if (st >= 0) line3 += (line3 ? ", " : "") + "{{" + H[st] + "}}";
-    if (zip >= 0) line3 += (line3 ? " " : "") + "{{" + H[zip] + "}}";
-    if (!line3) line3 = "{{City}}, {{State}} {{Zip}}";
+      let line3 = "";
+      if (city >= 0) line3 += "{{" + H[city] + "}}";
+      if (st >= 0) line3 += (line3 ? ", " : "") + "{{" + H[st] + "}}";
+      if (zip >= 0) line3 += (line3 ? " " : "") + "{{" + H[zip] + "}}";
 
-    state.lines = [
-      { tpl: line1, size: 10, bold: true, italic: false, align: "left", transform: "none" },
-      { tpl: line2, size: 9, bold: false, italic: false, align: "left", transform: "none" },
-      { tpl: line3, size: 9, bold: false, italic: false, align: "left", transform: "none" }
-    ];
-    if (phone >= 0 && state.lines.length < 6) {
-      state.lines.push({ tpl: "Ph: {{" + H[phone] + "}}", size: 8, bold: false, italic: false, align: "left", transform: "none" });
+      state.lines = [
+        { tpl: line1, size: 10, bold: true, italic: false, align: "left", transform: "none" }
+      ];
+      if (line2) state.lines.push({ tpl: line2, size: 9, bold: false, italic: false, align: "left", transform: "none" });
+      if (line3) state.lines.push({ tpl: line3, size: 9, bold: false, italic: false, align: "left", transform: "none" });
+      if (phone >= 0 && state.lines.length < 6) {
+        state.lines.push({ tpl: "Ph: {{" + H[phone] + "}}", size: 8, bold: false, italic: false, align: "left", transform: "none" });
+      }
     }
-    renderBuilder(); commit(); render();
-    flash("Address block applied by wizard (" + state.lines.length + " lines)");
+    editingRawLine = -1;
+    if (!silent) {
+      renderBuilder(); commit(); render();
+      flash("Matched spreadsheet columns (" + state.lines.length + " lines)");
+    }
   }
 
   function applyPreset() {
     const sel = $("#lb-preset");
     const key = sel ? sel.value : "us";
     const p = PRESETS[key] || PRESETS.us;
-    state.lines = p.lines.map(normalizeLine);
+    editingRawLine = -1;
+    if (state.rows.length > 0) {
+      state.lines = p.lines.map(normalizeLine);
+    } else {
+      state.lines = clone(MANUAL_PRESETS[key] || MANUAL_PRESETS.us);
+    }
     renderBuilder(); commit(); render();
-    flash('Preset "' + p.label + '" applied');
+    flash('Layout "' + p.label + '" applied');
   }
 
   function insertToken(tok) {
-    const inp = $('.lbl-tpl[data-i="' + activeLine + '"]') || $(".lbl-tpl");
-    if (!inp) { flash("Add a content line first"); return; }
-    inp.focus();
-    const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
-    const e = inp.selectionEnd == null ? s : inp.selectionEnd;
-    inp.value = inp.value.slice(0, s) + tok + inp.value.slice(e);
-    const pos = s + tok.length;
-    try { inp.setSelectionRange(pos, pos); } catch (err) { /* type=text should be fine */ }
-    state.lines[parseInt(inp.dataset.i, 10) || 0].tpl = inp.value;
-    commit(); schedule();
+    const i = clamp(activeLine, 0, Math.max(0, state.lines.length - 1));
+    if (editingRawLine === i) {
+      const inp = $('.lbl-tpl[data-i="' + i + '"]');
+      if (inp) {
+        inp.focus();
+        const s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+        const e = inp.selectionEnd == null ? s : inp.selectionEnd;
+        inp.value = inp.value.slice(0, s) + tok + inp.value.slice(e);
+        const pos = s + tok.length;
+        try { inp.setSelectionRange(pos, pos); } catch (err) { /* noop */ }
+        state.lines[i].tpl = inp.value;
+        commit(); schedule();
+        return;
+      }
+    }
+    const cur = state.lines[i].tpl || "";
+    state.lines[i].tpl = cur + (cur && !/\s$/.test(cur) ? " " : "") + tok;
+    renderBuilder(); commit(); schedule();
+  }
+
+  function tokenPillLabel(rawKey) {
+    const k = String(rawKey || "").trim();
+    const nk = k.replace(/\s+/g, "");
+    if (/^seq(?::\d+)?$/i.test(nk)) return "# Row";
+    if (/^seqtotal$/i.test(nk)) return "Total";
+    if (k.startsWith("qr:")) return "QR Code";
+    if (k.startsWith("code128:")) return "Barcode";
+    return k;
+  }
+
+  function renderTokenPills(tpl) {
+    const parts = String(tpl || "").split(/(\{\{[^{}]+\}\})/);
+    let html = "";
+    parts.forEach((p, idx) => {
+      if (!p) return;
+      const m = p.match(/^\{\{([^{}]+)\}\}$/);
+      if (m) {
+        const label = tokenPillLabel(m[1]);
+        html += '<span class="lbl-fpill">' + esc(label) +
+          '<button type="button" class="lbl-fpill-x" data-tok-idx="' + idx + '" aria-label="Remove ' + esc(label) + '" title="Remove field">×</button></span>';
+      } else if (p.trim()) {
+        html += '<span class="lbl-fsep">' + esc(p.trim()) + "</span>";
+      }
+    });
+    if (!html) html = '<span class="lbl-fempty">Tap a column below or click Edit</span>';
+    return html;
   }
 
   /* ---------------------------------------------------------------- builder / data render */
@@ -730,13 +970,13 @@
     if (!state.headers.length) { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
     const shown = state.headers.slice(0, 30);
-    box.innerHTML = '<span class="lbl-hint">Insert into focused line:</span>' +
+    box.innerHTML = '<span class="lbl-hint">Tap field for Line ' + (activeLine + 1) + ":</span>" +
       shown.map(h => '<button type="button" class="lbl-chip" data-tok="' + esc("{{" + h + "}}") + '">' + esc(h) + "</button>").join("") +
       (state.headers.length > 30 ? '<span class="lbl-hint">+' + (state.headers.length - 30) + " more</span>" : "") +
-      '<button type="button" class="lbl-chip" data-tok="{{seq}}"># seq</button>' +
-      '<button type="button" class="lbl-chip" data-tok="{{seqTotal}}">of seqTotal</button>' +
-      '<button type="button" class="lbl-chip" data-tok="{{qr:}}">QR</button>' +
-      '<button type="button" class="lbl-chip" data-tok="{{code128:}}">Bar</button>';
+      '<button type="button" class="lbl-chip" data-tok="{{seq}}">Row #</button>' +
+      '<button type="button" class="lbl-chip" data-tok="{{seqTotal}}">Total</button>' +
+      '<button type="button" class="lbl-chip" data-tok="{{qr:}}">QR Code</button>' +
+      '<button type="button" class="lbl-chip" data-tok="{{code128:}}">Barcode</button>';
     box.querySelectorAll("[data-tok]").forEach(b => {
       b.onclick = () => insertToken(b.dataset.tok);
     });
@@ -745,27 +985,83 @@
   function renderBuilder() {
     const box = $("#lb-lines");
     if (!box) return;
-    box.innerHTML = state.lines.map((ln, i) =>
-      '<div class="lbl-line">' +
-        '<div class="lbl-line-main">' +
-          '<input class="lbl-tpl" data-i="' + i + '" type="text" value="' + esc(ln.tpl) + '" placeholder="Line ' + (i + 1) + ' - type text or click a column chip" aria-label="Label line ' + (i + 1) + '">' +
-          '<label class="lbl-mini" title="Font size (pt)"><input class="lbl-size" data-i="' + i + '" type="number" min="6" max="48" step="0.5" value="' + ln.size + '" aria-label="Line ' + (i + 1) + ' size in points">pt</label>' +
-          '<button type="button" class="st-icon-btn lbl-b' + (ln.bold ? " on" : "") + '" data-i="' + i + '" aria-pressed="' + ln.bold + '" title="Bold"><b>B</b></button>' +
-          '<button type="button" class="st-icon-btn lbl-i' + (ln.italic ? " on" : "") + '" data-i="' + i + '" aria-pressed="' + ln.italic + '" title="Italic"><i>I</i></button>' +
-          '<select class="lbl-align" data-i="' + i + '" aria-label="Line ' + (i + 1) + ' alignment">' +
-            ["left", "center", "right"].map(a => '<option value="' + a + '"' + (ln.align === a ? " selected" : "") + ">" + a + "</option>").join("") +
-          "</select>" +
-          '<select class="lbl-transform" data-i="' + i + '" aria-label="Line ' + (i + 1) + ' text transform">' +
-            [["none", "as typed"], ["upper", "UPPER"], ["title", "Title"]].map(v => '<option value="' + v[0] + '"' + (ln.transform === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") +
-          "</select>" +
+    const mergeMode = state.rows.length > 0;
+    box.innerHTML = state.lines.map((ln, i) => {
+      const usePills = (mergeMode || /\{\{[^{}]+\}\}/.test(ln.tpl)) && editingRawLine !== i;
+      return '<div class="lbl-line' + (activeLine === i ? " is-active" : "") + '">' +
+        '<div class="lbl-line-top">' +
+          '<span class="lbl-line-num" aria-hidden="true">' + (i + 1) + "</span>" +
+          (usePills
+            ? '<div class="lbl-token-view" data-i="' + i + '" tabindex="0" role="group" aria-label="Label line ' + (i + 1) + ' fields">' +
+                '<div class="lbl-token-pills">' + renderTokenPills(ln.tpl) + "</div>" +
+                '<button type="button" class="lbl-pill-edit" data-i="' + i + '" title="Type custom text">Edit</button>' +
+              "</div>"
+            : '<input class="lbl-tpl" data-i="' + i + '" type="text" value="' + esc(ln.tpl) + '" placeholder="Type label text for line ' + (i + 1) + '" aria-label="Label line ' + (i + 1) + '">') +
           '<button type="button" class="st-icon-btn lbl-del" data-i="' + i + '" aria-label="Remove line ' + (i + 1) + '" title="Remove line"' + (state.lines.length <= 1 ? " disabled" : "") + ">\u2715</button>" +
         "</div>" +
-      "</div>").join("");
+        '<div class="lbl-line-main">' +
+          '<label class="lbl-mini" title="Font size (pt)"><input class="lbl-size" data-i="' + i + '" type="number" min="6" max="48" step="0.5" value="' + ln.size + '" aria-label="Line ' + (i + 1) + ' size in points"><span>pt</span></label>' +
+          '<div class="lbl-btn-group" role="group" aria-label="Line ' + (i + 1) + ' style">' +
+            '<button type="button" class="st-icon-btn lbl-b' + (ln.bold ? " on" : "") + '" data-i="' + i + '" aria-pressed="' + ln.bold + '" title="Bold"><b>B</b></button>' +
+            '<button type="button" class="st-icon-btn lbl-i' + (ln.italic ? " on" : "") + '" data-i="' + i + '" aria-pressed="' + ln.italic + '" title="Italic"><i>I</i></button>' +
+          "</div>" +
+          '<select class="lbl-align" data-i="' + i + '" data-select-size="sm" aria-label="Line ' + (i + 1) + ' alignment">' +
+            [["left", "Align left"], ["center", "Centered"], ["right", "Align right"]].map(v => '<option value="' + v[0] + '"' + (ln.align === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") +
+          "</select>" +
+          '<select class="lbl-transform" data-i="' + i + '" data-select-size="sm" aria-label="Line ' + (i + 1) + ' text transform">' +
+            [["none", "As typed"], ["upper", "UPPERCASE"], ["title", "Title Case"]].map(v => '<option value="' + v[0] + '"' + (ln.transform === v[0] ? " selected" : "") + ">" + v[1] + "</option>").join("") +
+          "</select>" +
+        "</div>" +
+      "</div>";
+    }).join("");
+
+    enhanceSelects(box);
+
+    box.querySelectorAll(".lbl-token-view").forEach(v => {
+      v.addEventListener("click", e => {
+        const i = parseInt(v.dataset.i, 10) || 0;
+        if (e.target.closest(".lbl-fpill-x")) {
+          const rmBtn = e.target.closest(".lbl-fpill-x");
+          const partIdx = parseInt(rmBtn.dataset.tokIdx, 10);
+          const parts = String(state.lines[i].tpl || "").split(/(\{\{[^{}]+\}\})/);
+          parts.splice(partIdx, 1);
+          state.lines[i].tpl = parts.join("").replace(/\s{2,}/g, " ").trim();
+          activeLine = i;
+          renderBuilder(); commit(); schedule();
+          return;
+        }
+        if (e.target.closest(".lbl-pill-edit")) {
+          activeLine = i;
+          editingRawLine = i;
+          renderBuilder();
+          const inp = $('.lbl-tpl[data-i="' + i + '"]');
+          if (inp) { inp.focus(); inp.select(); }
+          return;
+        }
+        activeLine = i;
+        box.querySelectorAll(".lbl-line").forEach((el, idx) => el.classList.toggle("is-active", idx === i));
+        renderChips();
+      });
+    });
 
     box.querySelectorAll(".lbl-tpl").forEach(inp => {
-      inp.addEventListener("focus", () => { activeLine = parseInt(inp.dataset.i, 10) || 0; });
+      inp.addEventListener("focus", () => {
+        activeLine = parseInt(inp.dataset.i, 10) || 0;
+        box.querySelectorAll(".lbl-line").forEach((el, idx) => el.classList.toggle("is-active", idx === activeLine));
+        renderChips();
+      });
       inp.addEventListener("input", () => { state.lines[parseInt(inp.dataset.i, 10)].tpl = inp.value; schedule(); });
       inp.addEventListener("change", () => commit());
+      inp.addEventListener("blur", () => {
+        const i = parseInt(inp.dataset.i, 10) || 0;
+        if (editingRawLine === i) { editingRawLine = -1; renderBuilder(); }
+      });
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === "Escape") {
+          const i = parseInt(inp.dataset.i, 10) || 0;
+          if (editingRawLine === i) { editingRawLine = -1; renderBuilder(); }
+        }
+      });
     });
     box.querySelectorAll(".lbl-size").forEach(inp => {
       inp.addEventListener("input", () => { state.lines[parseInt(inp.dataset.i, 10)].size = clamp(num(inp.value, 9), 6, 48); schedule(); });
@@ -807,8 +1103,14 @@
     }
     const section = $("#lb-data-section");
     const dataSummary = $("#lb-data-summary");
-    if (dataSummary) dataSummary.textContent = n ? n + " rows ready" : "Optional — manual mode";
-    if (section && n) section.open = true;
+    if (dataSummary) dataSummary.textContent = n ? String(n) : "0";
+    const railBadge = $("#lb-rail-data-badge");
+    if (railBadge) {
+      railBadge.textContent = n ? String(n) : "";
+      railBadge.hidden = !n;
+    }
+    const sampleTop = $("#lb-sample-top");
+    if (sampleTop) sampleTop.hidden = n > 0;
     const sortSel = $("#lb-sortcol");
     if (sortSel) {
       sortSel.innerHTML = state.headers.map((h, i) => '<option value="' + i + '">' + esc(h) + "</option>").join("");
@@ -862,6 +1164,23 @@
   }
 
   function renderMeta(L) {
+    const pill = $("#lb-sheet-pill");
+    if (pill) {
+      pill.textContent = state.viewMode === "label"
+        ? L.T.short + " · " + r2(L.T.lw) + " × " + r2(L.T.lh) + " mm"
+        : L.T.short + " · " + L.capacity + "/sheet · " + (L.T.region === "a4" ? "A4" : "US Letter");
+    }
+    const tip = $("#lb-hint");
+    if (tip) {
+      if (state.rows.length) {
+        tip.innerHTML = '<strong>Mail merge active</strong> — ' + state.rows.length + ' rows loaded' +
+          (state.fileName ? ' (' + esc(state.fileName) + ')' : '') + '.';
+      } else {
+        tip.innerHTML = '<strong>Single label mode</strong> — edit any line on the left, or <button type="button" class="lbl-inline-link" id="lb-sample-inline">try 6 sample labels</button>.';
+        const sb = $("#lb-sample-inline");
+        if (sb) sb.onclick = loadSampleData;
+      }
+    }
     const el = $("#lb-meta");
     if (!el) return;
     if (flashTimer && Date.now() < flashUntil) return; // keep flash message
@@ -872,7 +1191,7 @@
       : (rest > 0 ? L.pages + " sheets (" + first + " + " + rest + ")" : L.pages + " sheets (" + L.capacity + " × " + L.pages + ")");
     const manual = !state.rows.length;
     el.textContent = (manual ? "Manual · 1 label · " : L.total + " labels · ") +
-      sheets + " · " + L.T.short + " · " + L.S.label + " · 300 DPI";
+      sheets + " · " + L.T.short + " · 300 DPI";
   }
 
   let flashUntil = 0;
@@ -907,19 +1226,59 @@
     if (!root) return;
     const L = layout();
     if (state.page > L.pages - 1) state.page = Math.max(0, L.pages - 1);
+    if (selectedSlot > L.capacity - 1) selectedSlot = 0;
     const canvas = $("#lb-canvas");
     if (canvas) {
-      const pxPerMm = clamp(1100 / L.S.w, 1, 6);
-      canvas.width = Math.round(L.S.w * pxPerMm);
-      canvas.height = Math.round(L.S.h * pxPerMm);
-      drawPage(canvas.getContext("2d"), L, state.page, pxPerMm, { guides: state.guides });
-      canvas.style.width = state.zoom + "%";
+      if (state.viewMode === "label") {
+        drawSingleLabel(canvas.getContext("2d"), L, canvas);
+      } else {
+        const pxPerMm = clamp(1400 / L.S.w, 1, 7);
+        canvas.width = Math.round(L.S.w * pxPerMm);
+        canvas.height = Math.round(L.S.h * pxPerMm);
+        drawPage(canvas.getContext("2d"), L, state.page, pxPerMm, { guides: state.guides, preview: true });
+      }
+      const isFit = state.zoom === 100;
+      canvas.classList.toggle("is-fit", isFit);
+      canvas.classList.toggle("is-single", state.viewMode === "label");
+      canvas.style.width = isFit ? "" : state.zoom + "%";
     }
+    const stageRight = $("#lb-stage-right");
+    const closeupCanvas = $("#lb-closeup-canvas");
+    if (stageRight) stageRight.hidden = state.viewMode !== "split";
+    if (closeupCanvas && state.viewMode === "split") {
+      drawSingleLabel(closeupCanvas.getContext("2d"), L, closeupCanvas);
+    }
+    const slotNum = state.page * L.capacity + selectedSlot + 1;
+    const cuTitle = $("#lb-closeup-title");
+    if (cuTitle) cuTitle.textContent = "Label #" + slotNum + " Live Preview";
+    const cuStep = $("#lb-slot-readout");
+    if (cuStep) cuStep.textContent = (selectedSlot + 1) + " / " + L.capacity;
+    const closeupDim = $("#lb-closeup-dim");
+    if (closeupDim) closeupDim.textContent = r2(L.T.lw) + " × " + r2(L.T.lh) + " mm";
+    const sGrid = $("#lb-spec-grid");
+    if (sGrid) sGrid.textContent = L.T.cols + " × " + L.T.rows + " (" + L.capacity + "/sheet)";
+    const sPaper = $("#lb-spec-paper");
+    if (sPaper) sPaper.textContent = L.T.region === "a4" ? "A4 (210 × 297 mm)" : "US Letter (8.5 × 11 in)";
+    const qOffX = $("#lb-q-offx-v"), qOffY = $("#lb-q-offy-v");
+    if (qOffX) qOffX.textContent = (state.offX > 0 ? "+" : "") + state.offX + " mm";
+    if (qOffY) qOffY.textContent = (state.offY > 0 ? "+" : "") + state.offY + " mm";
+    const fillChk = $("#lb-fill-manual");
+    if (fillChk) fillChk.checked = !!state.fillManual;
+    const fillLabel = $("#lb-fill-manual-lbl");
+    if (fillLabel) fillLabel.textContent = "Fill entire sheet (×" + L.capacity + ")";
+    renderRightQueue(L);
+    const qGuides = $("#lb-quick-guides");
+    if (qGuides) qGuides.checked = state.guides;
+    $$(".lbl-view-btn").forEach(b => {
+      const on = b.dataset.view === state.viewMode;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
     renderPager(L);
     renderMeta(L);
     renderWarnings(L);
     const png = $("#lb-png"), all = $("#lb-png-all");
-    if (png) png.textContent = L.pages > 1 ? "PNG (page " + (state.page + 1) + ")" : "PNG (300 DPI)";
+    if (png) png.textContent = L.pages > 1 ? "Download PNG (p" + (state.page + 1) + ")" : "Download PNG";
     if (all) all.hidden = L.pages <= 1;
     const vp = $("#lb-viewport");
     if (vp) vp.classList.toggle("can-scroll", state.zoom > 100);
@@ -929,13 +1288,126 @@
 
   /* ---------------------------------------------------------------- controls */
 
+  function loadSampleData() {
+    loadSamplePack("addresses");
+  }
+
+  function loadSamplePack(packId) {
+    const pack = SAMPLE_PACKS[packId] || SAMPLE_PACKS.addresses;
+    state.headers = pack.headers.slice();
+    state.rows = clone(pack.rows);
+    state.fileName = pack.fileName;
+    state.lines = clone(pack.lines);
+    if (pack.template) state.template = pack.template;
+    state.fillManual = false;
+    state.page = 0;
+    selectedSlot = 0;
+    syncControls();
+    renderBuilder(); renderData();
+    commit(); render();
+    flash("Loaded " + pack.rows.length + " " + pack.title.toLowerCase());
+  }
+
+  function nudgeOffset(axis, delta) {
+    const key = axis === "x" ? "offX" : "offY";
+    state[key] = clamp(Math.round((state[key] + delta) * 2) / 2, -3, 3);
+    syncControls();
+    commit(); render();
+  }
+
+  function renderRightQueue(L) {
+    const samplesBox = $("#lb-samples-box");
+    const queueBox = $("#lb-queue-box");
+    const queueList = $("#lb-queue-list");
+    const mergeTitle = $("#lb-merge-title");
+    const mergeCount = $("#lb-merge-count");
+    const clearBtn = $("#lb-clear-right");
+    const hasRows = state.rows.length > 0;
+    if (samplesBox) samplesBox.hidden = hasRows;
+    if (queueBox) queueBox.hidden = !hasRows;
+    if (clearBtn) clearBtn.hidden = !hasRows;
+    if (mergeTitle) mergeTitle.textContent = hasRows ? "Mail Merge Queue" : "Quick Start Packs";
+    if (mergeCount) {
+      mergeCount.textContent = hasRows
+        ? L.total + " label" + (L.total === 1 ? "" : "s")
+        : (state.fillManual ? L.capacity + "× repeat" : "Manual mode");
+    }
+    if (!hasRows || !queueList) return;
+    const start = state.page * L.capacity;
+    const onSheet = Math.max(0, Math.min(L.capacity, L.total - start));
+    const maxShown = Math.min(onSheet, 6);
+    let html = "";
+    for (let i = 0; i < maxShown; i++) {
+      const item = L.labels[start + i] || [];
+      const primary = (item[0] && item[0].text) || "(Blank)";
+      const sub = (item[1] && item[1].text) || (item[2] && item[2].text) || "";
+      const active = i === selectedSlot;
+      html += '<button type="button" class="lbl-qrow' + (active ? " active" : "") + '" data-slot="' + i + '" aria-pressed="' + active + '">' +
+        '<span class="lbl-qnum">' + (start + i + 1) + '</span>' +
+        '<span class="lbl-qtext"><strong>' + esc(primary) + '</strong>' + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" +
+      "</button>";
+    }
+    if (onSheet > maxShown) {
+      html += '<div class="lbl-qmore">+ ' + (onSheet - maxShown) + ' more on sheet — click any cell to inspect</div>';
+    }
+    queueList.innerHTML = html;
+    queueList.querySelectorAll("[data-slot]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedSlot = parseInt(btn.dataset.slot, 10) || 0;
+        render();
+      });
+    });
+  }
+
+  function setTab(tab) {
+    activeTab = tab || "design";
+    $$(".lbl-rail-btn").forEach(b => {
+      const on = b.dataset.tab === activeTab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    $$(".lbl-panel").forEach(p => {
+      p.hidden = p.dataset.panel !== activeTab;
+    });
+  }
+
+  function tplGridSvg(t) {
+    const cols = Math.min(4, t.cols || 3);
+    const rows = Math.min(5, t.rows || 4);
+    const cw = (40 - (cols - 1) * 2.5) / cols;
+    const ch = (48 - (rows - 1) * 2) / rows;
+    let rects = "";
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        rects += '<rect x="' + (4 + c * (cw + 2.5)).toFixed(1) + '" y="' + (4 + r * (ch + 2)).toFixed(1) +
+          '" width="' + cw.toFixed(1) + '" height="' + ch.toFixed(1) + '" rx="1.2"/>';
+      }
+    }
+    return '<svg viewBox="0 0 48 56" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">' +
+      '<rect x="1" y="1" width="46" height="54" rx="3" stroke-opacity=".35"/>' + rects + "</svg>";
+  }
+
   function syncControls() {
-    const set = (sel, v) => { const el = $(sel); if (el) el.value = v; };
+    const set = (sel, v) => {
+      const el = $(sel);
+      if (!el) return;
+      el.value = v;
+      if (el.tagName === "SELECT") el.dispatchEvent(new Event("st-sync"));
+    };
     const chk = (sel, v) => { const el = $(sel); if (el) el.checked = v; };
     set("#lb-tpl", state.template);
     set("#lb-font", state.font.family);
     set("#lb-valign", state.font.valign);
     set("#lb-color", state.font.color);
+    const colHex = String(state.font.color || "#000000").toUpperCase();
+    const hex = $("#lb-color-hex");
+    if (hex) hex.textContent = colHex;
+    $$(".lbl-swatch").forEach(s => s.classList.toggle("active", s.dataset.color.toUpperCase() === colHex));
+    $$(".lbl-tpl-card").forEach(c => {
+      const on = c.dataset.tpl === state.template;
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-pressed", String(on));
+    });
     set("#lb-overflow", state.font.overflow);
     set("#lb-repeat", state.repeat);
     set("#lb-offx", state.offX);
@@ -955,10 +1427,122 @@
   function bindControls() {
     const on = (sel, ev, fn) => { const el = $(sel); if (el) el.addEventListener(ev, fn); };
 
+    $$(".lbl-rail-btn").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    on("#lb-browse-tpl", "click", () => setTab("templates"));
+
+    $$(".lbl-tpl-card").forEach(card => card.addEventListener("click", () => {
+      state.template = card.dataset.tpl;
+      state.page = 0;
+      syncControls();
+      commit(); render();
+    }));
+
+    $$(".lbl-view-btn").forEach(b => b.addEventListener("click", () => {
+      const v = b.dataset.view;
+      state.viewMode = v === "label" ? "label" : v === "sheet" ? "sheet" : "split";
+      state.zoom = 100;
+      render();
+    }));
+
+    const guideDrawer = $("#lb-guide-drawer");
+    const guideBtn = $("#lb-guide-btn");
+    const guideClose = $("#lb-guide-close");
+    if (guideDrawer && guideBtn) {
+      guideBtn.addEventListener("click", () => {
+        guideDrawer.hidden = !guideDrawer.hidden;
+        guideBtn.setAttribute("aria-expanded", String(!guideDrawer.hidden));
+      });
+      if (guideClose) guideClose.addEventListener("click", () => {
+        guideDrawer.hidden = true;
+        guideBtn.setAttribute("aria-expanded", "false");
+      });
+      guideDrawer.addEventListener("click", e => {
+        if (e.target === guideDrawer) {
+          guideDrawer.hidden = true;
+          guideBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    $$(".lbl-swatch").forEach(sw => sw.addEventListener("click", () => {
+      state.font.color = sw.dataset.color;
+      syncControls();
+      commit(); schedule();
+    }));
+
+    const fileMenu = $("#lb-file-menu");
+    const fileTrigger = $("#lb-file-trigger");
+    if (fileMenu && fileTrigger) {
+      fileTrigger.addEventListener("click", e => {
+        e.stopPropagation();
+        const open = fileMenu.hidden;
+        fileMenu.hidden = !open;
+        fileTrigger.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", e => {
+        if (!fileMenu.hidden && !fileMenu.contains(e.target) && e.target !== fileTrigger) {
+          fileMenu.hidden = true;
+          fileTrigger.setAttribute("aria-expanded", "false");
+        }
+      });
+      fileMenu.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
+        fileMenu.hidden = true;
+        fileTrigger.setAttribute("aria-expanded", "false");
+      }));
+    }
+
+    on("#lb-import-csv-btn", "click", () => {
+      const f = document.getElementById("file");
+      if (f) f.click();
+    });
+    on("#lb-sample-top", "click", loadSampleData);
+    on("#lb-sample-data", "click", loadSampleData);
+    on("#lb-clear-right", "click", clearData);
+    $$("[data-pack]").forEach(btn => btn.addEventListener("click", () => loadSamplePack(btn.dataset.pack)));
+    on("#lb-fill-manual", "change", e => {
+      state.fillManual = e.target.checked;
+      commit(); render();
+    });
+    on("#lb-q-offx-dec", "click", () => nudgeOffset("x", -0.5));
+    on("#lb-q-offx-inc", "click", () => nudgeOffset("x", 0.5));
+    on("#lb-q-offy-dec", "click", () => nudgeOffset("y", -0.5));
+    on("#lb-q-offy-inc", "click", () => nudgeOffset("y", 0.5));
+    on("#lb-quick-guides", "change", e => {
+      state.guides = e.target.checked;
+      const g = $("#lb-guides");
+      if (g) g.checked = state.guides;
+      commit(); schedule();
+    });
+    on("#lb-slot-prev", "click", () => {
+      const L = layout();
+      selectedSlot = (selectedSlot - 1 + L.capacity) % L.capacity;
+      render();
+    });
+    on("#lb-slot-next", "click", () => {
+      const L = layout();
+      selectedSlot = (selectedSlot + 1) % L.capacity;
+      render();
+    });
+    const sheetCanvas = $("#lb-canvas");
+    if (sheetCanvas) {
+      sheetCanvas.addEventListener("click", e => {
+        if (state.viewMode === "label") return;
+        const L = layout();
+        const rect = sheetCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const mmX = ((e.clientX - rect.left) / rect.width) * L.S.w;
+        const mmY = ((e.clientY - rect.top) / rect.height) * L.S.h;
+        const hit = L.rects.findIndex(r => mmX >= r.x && mmX <= r.x + r.w && mmY >= r.y && mmY <= r.y + r.h);
+        if (hit >= 0) {
+          selectedSlot = hit;
+          render();
+        }
+      });
+    }
+
     on("#lb-tpl", "change", e => {
       state.template = e.target.value;
-      const cust = $("#lb-custom");
-      if (cust) cust.hidden = state.template !== "custom";
+      syncControls();
       state.page = 0;
       commit(); render();
     });
@@ -983,7 +1567,14 @@
 
     on("#lb-font", "change", e => { state.font.family = e.target.value; commit(); schedule(); });
     on("#lb-valign", "change", e => { state.font.valign = e.target.value; commit(); schedule(); });
-    on("#lb-color", "input", e => { state.font.color = e.target.value; schedule(); });
+    on("#lb-color", "input", e => {
+      state.font.color = e.target.value;
+      const colHex = String(state.font.color || "#000000").toUpperCase();
+      const hex = $("#lb-color-hex");
+      if (hex) hex.textContent = colHex;
+      $$(".lbl-swatch").forEach(s => s.classList.toggle("active", s.dataset.color.toUpperCase() === colHex));
+      schedule();
+    });
     on("#lb-color", "change", () => commit());
     on("#lb-overflow", "change", e => { state.font.overflow = e.target.value; commit(); schedule(); });
     on("#lb-repeat", "change", e => { state.repeat = e.target.value; state.page = 0; commit(); render(); });
@@ -1003,6 +1594,11 @@
     on("#lb-paste-toggle", "click", () => {
       const p = $("#lb-paste");
       if (p) { p.hidden = !p.hidden; if (!p.hidden) { const ta = $("#lb-paste-text"); if (ta) ta.focus(); } }
+    });
+    on("#lb-quick-paste", "click", () => {
+      setTab("data");
+      const p = $("#lb-paste");
+      if (p) { p.hidden = false; const ta = $("#lb-paste-text"); if (ta) ta.focus(); }
     });
     on("#lb-paste-load", "click", loadPaste);
     on("#lb-sortcol", "change", () => {});
@@ -1059,6 +1655,7 @@
     on("#lb-zoom-out", "click", () => { state.zoom = clamp(state.zoom - 25, 50, 400); render(); });
     on("#lb-zoom-in", "click", () => { state.zoom = clamp(state.zoom + 25, 50, 400); render(); });
     on("#lb-zoom-fit", "click", () => { state.zoom = 100; render(); });
+    on("#lb-zoom-fill", "click", () => { state.zoom = state.zoom >= 135 ? 100 : 140; render(); });
   }
 
   function bindViewport() {
@@ -1100,6 +1697,189 @@
     else if (mod && ((e.shiftKey && (e.key === "z" || e.key === "Z")) || e.key === "y" || e.key === "Y")) { e.preventDefault(); redo(); }
   }
 
+  /* ---------------------------------------------------------------- custom select */
+
+  const openSelectControls = new Set();
+  let selectDocBound = false;
+
+  function closeAllSelects(except) {
+    Array.from(openSelectControls).forEach(ctrl => {
+      if (!document.contains(ctrl.wrap)) {
+        openSelectControls.delete(ctrl);
+        return;
+      }
+      if (ctrl.wrap !== except) ctrl.close();
+    });
+  }
+
+  function enhanceSelects(scope) {
+    if (!scope || !scope.querySelectorAll) return;
+    if (!selectDocBound) {
+      selectDocBound = true;
+      document.addEventListener("click", e => {
+        Array.from(openSelectControls).forEach(ctrl => {
+          if (!document.contains(ctrl.wrap)) {
+            openSelectControls.delete(ctrl);
+            return;
+          }
+          if (!ctrl.wrap.contains(e.target)) ctrl.close();
+        });
+      });
+    }
+
+    scope.querySelectorAll("select").forEach(native => {
+      if (native.dataset.stEnhanced === "1" || native.closest(".st-select")) return;
+      native.dataset.stEnhanced = "1";
+      native.classList.add("st-select-native");
+      native.tabIndex = -1;
+
+      const size = native.dataset.selectSize || "";
+      const grow = native.dataset.selectGrow === "1";
+      const wrap = document.createElement("div");
+      wrap.className = "st-select" +
+        (size === "sm" ? " st-select--sm" : "") +
+        (grow ? " st-select--grow" : "") +
+        (native.disabled ? " st-select-disabled" : "");
+
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "st-select-trigger";
+      trigger.setAttribute("aria-haspopup", "listbox");
+      trigger.setAttribute("aria-expanded", "false");
+      const labelText = (native.closest("label")?.querySelector("span")?.textContent || native.getAttribute("aria-label") || "Option").trim();
+      trigger.setAttribute("aria-label", labelText);
+      trigger.innerHTML = '<span class="st-select-value"></span><svg class="st-select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+      const panel = document.createElement("div");
+      panel.className = "st-select-panel";
+      panel.role = "listbox";
+      panel.hidden = true;
+      wrap.appendChild(trigger);
+      wrap.appendChild(panel);
+      native.insertAdjacentElement("afterend", wrap);
+
+      const valueEl = trigger.querySelector(".st-select-value");
+      let activeIndex = -1;
+      const isTpl = native.id === "lb-tpl";
+      const isFont = native.id === "lb-font";
+
+      const optionButtons = () => Array.from(panel.querySelectorAll(".st-select-option"));
+      const sync = () => {
+        wrap.classList.toggle("st-select-disabled", !!native.disabled);
+        trigger.disabled = !!native.disabled;
+        const opts = Array.from(native.options || []);
+        panel.innerHTML = "";
+        opts.forEach((opt, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "st-select-option";
+          btn.role = "option";
+          btn.dataset.value = opt.value;
+          const txt = opt.textContent || "";
+          if (isTpl && txt.includes(" - ")) {
+            const idx = txt.indexOf(" - ");
+            const body = document.createElement("span");
+            body.className = "st-select-option-body";
+            const t = document.createElement("span");
+            t.className = "st-select-option-title";
+            t.textContent = txt.slice(0, idx);
+            const m = document.createElement("span");
+            m.className = "st-select-option-meta";
+            m.textContent = txt.slice(idx + 3);
+            body.appendChild(t);
+            body.appendChild(m);
+            btn.appendChild(body);
+          } else {
+            const labelSpan = document.createElement("span");
+            labelSpan.className = "st-select-option-title";
+            labelSpan.textContent = txt;
+            if (isFont) labelSpan.style.fontFamily = opt.value;
+            btn.appendChild(labelSpan);
+          }
+          btn.setAttribute("aria-selected", opt.selected ? "true" : "false");
+          if (opt.selected) btn.classList.add("is-selected");
+          if (opt.disabled) { btn.disabled = true; btn.style.opacity = ".5"; }
+          btn.addEventListener("click", () => {
+            if (native.disabled || opt.disabled) return;
+            native.value = opt.value;
+            native.dispatchEvent(new Event("change", { bubbles: true }));
+            close();
+            trigger.focus();
+          });
+          panel.appendChild(btn);
+          if (opt.selected) activeIndex = i;
+        });
+        const selected = opts[native.selectedIndex] || opts[0];
+        valueEl.textContent = selected ? selected.textContent : (native.disabled ? "Load data first" : "Select");
+        if (isFont && selected) valueEl.style.fontFamily = selected.value;
+      };
+
+      const setActive = idx => {
+        const buttons = optionButtons();
+        if (!buttons.length) return;
+        activeIndex = (idx + buttons.length) % buttons.length;
+        buttons.forEach((b, i) => b.classList.toggle("is-active", i === activeIndex));
+        buttons[activeIndex].scrollIntoView({ block: "nearest" });
+      };
+
+      const open = () => {
+        if (native.disabled || !panel.hidden) return;
+        closeAllSelects(wrap);
+        panel.hidden = false;
+        wrap.classList.add("open");
+        const rect = trigger.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        wrap.classList.toggle("open-up", spaceBelow < 220 && spaceAbove > spaceBelow);
+        panel.classList.toggle("st-select-panel--right", size === "sm" && rect.left + 210 > window.innerWidth - 16);
+        trigger.setAttribute("aria-expanded", "true");
+        openSelectControls.add(ctrl);
+        const buttons = optionButtons();
+        const selectedIdx = Math.max(0, buttons.findIndex(b => b.classList.contains("is-selected")));
+        setActive(selectedIdx);
+      };
+
+      const close = () => {
+        if (panel.hidden) return;
+        panel.hidden = true;
+        wrap.classList.remove("open", "open-up");
+        trigger.setAttribute("aria-expanded", "false");
+        openSelectControls.delete(ctrl);
+      };
+
+      const ctrl = { wrap, close };
+
+      trigger.addEventListener("click", () => (panel.hidden ? open() : close()));
+      trigger.addEventListener("keydown", e => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          if (panel.hidden) open();
+          setActive(activeIndex + (e.key === "ArrowDown" ? 1 : -1));
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          if (panel.hidden) { open(); return; }
+          const btn = optionButtons()[activeIndex];
+          if (btn) btn.click();
+        } else if (e.key === "Escape") {
+          if (!panel.hidden) { e.preventDefault(); close(); }
+        } else if (e.key === "Tab") {
+          close();
+        }
+      });
+      panel.addEventListener("keydown", e => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setActive(activeIndex + (e.key === "ArrowDown" ? 1 : -1)); }
+        else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const btn = optionButtons()[activeIndex]; if (btn) btn.click(); }
+        else if (e.key === "Escape") { e.preventDefault(); close(); trigger.focus(); }
+        else if (e.key === "Tab") { close(); }
+      });
+
+      native.addEventListener("change", sync);
+      native.addEventListener("st-sync", sync);
+      new MutationObserver(sync).observe(native, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "disabled"] });
+      sync();
+    });
+  }
+
   /* ---------------------------------------------------------------- mount */
 
   function mount(el) {
@@ -1108,140 +1888,344 @@
 
     const tplOptions = TEMPLATES.map(t => '<option value="' + t.id + '">' + esc(t.name) + "</option>").join("");
     const presetOptions = Object.keys(PRESETS).map(k => '<option value="' + k + '">' + esc(PRESETS[k].label) + "</option>").join("");
+    const tplCards = TEMPLATES.map(t => {
+      const parts = t.name.split(" - ");
+      const sub = parts[1] || "Custom grid dimensions";
+      return '<button type="button" class="lbl-tpl-card" data-tpl="' + t.id + '" aria-pressed="false">' +
+        '<span class="lbl-tpl-thumb">' + tplGridSvg(t) + "</span>" +
+        '<span class="lbl-tpl-info">' +
+          '<span class="lbl-tpl-head"><strong>' + esc(t.short) + '</strong><span class="lbl-tpl-up">' + (t.cols * t.rows) + " up</span></span>" +
+          "<small>" + esc(sub) + "</small>" +
+        "</span>" +
+      "</button>";
+    }).join("");
+    const swatchesHtml = SWATCHES.map(c =>
+      '<button type="button" class="lbl-swatch" data-color="' + c + '" style="background:' + c + '" aria-label="Color ' + c + '" title="' + c + '"></button>'
+    ).join("");
 
-    root.className = "lbl-studio";
+    root.className = "studio lbl-studio";
     root.innerHTML = `
-      <div class="studio-controls lbl-controls">
-        <div class="lbl-controls-grid">
-          <label class="st-field"><span>Template</span><select id="lb-tpl" aria-label="Label template">${tplOptions}</select></label>
-          <label class="st-field"><span>Font</span><select id="lb-font" aria-label="Font family">${FONTS.map(f => "<option>" + f + "</option>").join("")}</select></label>
-          <label class="st-field"><span>Vertical align</span><select id="lb-valign" aria-label="Vertical alignment">
-            <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option>
-          </select></label>
-          <label class="st-field"><span>Text color</span><input type="color" id="lb-color" value="#000000" aria-label="Text color"></label>
-        </div>
-        <details class="lbl-advanced" id="lb-advanced">
-          <summary><span>Printer &amp; sheet setup</span><small>Overflow, repeat, calibration offsets, guides</small></summary>
-          <div class="lbl-advanced-grid">
-            <label class="st-field"><span>Overflow</span><select id="lb-overflow" aria-label="Overflow policy">
-              <option value="shrink">Auto-shrink</option><option value="clip">Clip</option>
-            </select></label>
-            <label class="st-field"><span>Repeat</span><select id="lb-repeat" aria-label="Repeat mode">
-              <option value="1">Each row once</option><option value="2">Each row ×2</option><option value="3">Each row ×3</option>
-              <option value="4">Each row ×4</option><option value="first">First row × sheet</option>
-            </select></label>
-            <label class="st-field"><span>Offset X <b class="st-readout" id="lb-offx-r">0 mm</b></span>
-              <input type="range" id="lb-offx" min="-3" max="3" step="0.5" value="0" aria-label="Horizontal calibration offset"></label>
-            <label class="st-field"><span>Offset Y <b class="st-readout" id="lb-offy-r">0 mm</b></span>
-              <input type="range" id="lb-offy" min="-3" max="3" step="0.5" value="0" aria-label="Vertical calibration offset"></label>
-            <label class="st-check"><input type="checkbox" id="lb-guides" checked> Show guides (preview)</label>
-            <label class="st-check"><input type="checkbox" id="lb-eguides"> Include guides in export</label>
+      <div class="lbl-topbar">
+        <div class="lbl-topbar-left">
+          <div class="lbl-brand-pill">
+            <span class="lbl-brand-title">Avery 5160 Label Maker</span>
+            <span class="lbl-brand-badge">Zero uploads</span>
           </div>
-        </details>
-      </div>
-
-      <div class="lbl-custom" id="lb-custom" hidden>
-        <label class="lbl-cf">Region<select id="lb-c-region"><option value="letter">US Letter</option><option value="a4">A4</option></select></label>
-        <label class="lbl-cf">W mm<input type="number" id="lb-c-lw" min="5" step="0.1"></label>
-        <label class="lbl-cf">H mm<input type="number" id="lb-c-lh" min="5" step="0.1"></label>
-        <label class="lbl-cf">Cols<input type="number" id="lb-c-cols" min="1" max="8"></label>
-        <label class="lbl-cf">Rows<input type="number" id="lb-c-rows" min="1" max="40"></label>
-        <label class="lbl-cf">Margin X<input type="number" id="lb-c-mX" step="0.1"></label>
-        <label class="lbl-cf">Gap X<input type="number" id="lb-c-gX" step="0.1"></label>
-        <label class="lbl-cf">Margin Y<input type="number" id="lb-c-mY" step="0.1"></label>
-        <label class="lbl-cf">Gap Y<input type="number" id="lb-c-gY" step="0.1"></label>
-      </div>
-
-      <div class="lbl-builder">
-        <div class="lbl-lines-head">
-          <strong>Label content</strong>
-          <span class="lbl-hint">click a column chip to insert it into the focused line · tokens like {{First}}</span>
-          <div class="lbl-head-actions">
-            <select id="lb-preset" aria-label="Content preset">${presetOptions}</select>
-            <button type="button" class="btn secondary btn-sm" id="lb-preset-apply">Apply preset</button>
-            <button type="button" class="btn secondary btn-sm" id="lb-wizard" title="Detect name/address columns and build a 3-line address block">Address wizard</button>
-            <button type="button" class="btn secondary btn-sm" id="lb-addline">＋ Line</button>
+          <button type="button" class="btn secondary btn-sm lbl-import-btn" id="lb-import-csv-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Import CSV</span>
+          </button>
+          <button type="button" class="btn secondary btn-sm" id="lb-sample-top" title="Load 6 sample addresses to preview mail merge">Try sample</button>
+          <div class="lbl-undo-group" role="group" aria-label="History">
+            <button type="button" class="st-icon-btn" id="lb-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↩</button>
+            <button type="button" class="st-icon-btn" id="lb-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↪</button>
           </div>
-        </div>
-        <div class="lbl-chips" id="lb-chips" hidden></div>
-        <div id="lb-lines"></div>
-      </div>
-
-      <details class="lbl-section" id="lb-data-section">
-        <summary><span class="lbl-section-title">Label data <small>CSV / pasted rows</small></span><span class="lbl-section-state" id="lb-data-summary">Optional — manual mode</span></summary>
-        <div class="lbl-data">
-          <div class="lbl-data-head">
-            <span id="lb-data-stats"></span>
-            <div class="lbl-head-actions">
-              <button type="button" class="btn secondary btn-sm" id="lb-paste-toggle">Paste rows</button>
-              <select id="lb-sortcol" aria-label="Sort column" disabled></select>
-              <button type="button" class="st-icon-btn" id="lb-sortasc" aria-label="Sort ascending" title="Sort A to Z" disabled>↑</button>
-              <button type="button" class="st-icon-btn" id="lb-sortdesc" aria-label="Sort descending" title="Sort Z to A" disabled>↓</button>
-              <button type="button" class="btn secondary btn-sm" id="lb-dedupe" disabled>Dedupe</button>
-              <button type="button" class="btn secondary btn-sm" id="lb-clear" disabled>Clear data</button>
+          <div class="lbl-file-wrap">
+            <button type="button" class="btn secondary btn-sm" id="lb-file-trigger" aria-haspopup="true" aria-expanded="false">File ▾</button>
+            <div class="lbl-file-menu" id="lb-file-menu" hidden>
+              <button type="button" id="lb-save">Save layout preset</button>
+              <button type="button" id="lb-load">Load saved preset</button>
+              <hr>
+              <button type="button" id="lb-exportjson">Export project (.json)</button>
+              <button type="button" id="lb-importjson">Import project (.json)</button>
             </div>
+            <input type="file" id="lb-import" accept=".json,application/json" hidden>
           </div>
-          <div class="lbl-paste" id="lb-paste" hidden>
-            <textarea id="lb-paste-text" rows="6" placeholder="Paste rows from Excel / Google Sheets (tab separated) or CSV text…" aria-label="Paste rows"></textarea>
-            <div class="lbl-paste-opts">
-              <label class="st-check"><input type="checkbox" id="lb-paste-header" checked> First row is the header</label>
-              <button type="button" class="btn secondary btn-sm" id="lb-paste-load">Load rows</button>
-            </div>
+        </div>
+        <div class="lbl-topbar-center">
+          <div class="lbl-view-seg" role="group" aria-label="Canvas view mode">
+            <button type="button" class="lbl-view-btn active" data-view="split" aria-pressed="true">Split</button>
+            <button type="button" class="lbl-view-btn" data-view="sheet" aria-pressed="false">Sheet</button>
+            <button type="button" class="lbl-view-btn" data-view="label" aria-pressed="false">Close-up</button>
           </div>
-          <div class="lbl-tablewrap" id="lb-table"></div>
-        </div>
-      </details>
-
-      <div class="studio-toolbar">
-        <div class="st-zoom-group">
-          <button type="button" class="st-icon-btn" id="lb-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-          <b class="st-readout" id="lb-zoom">100%</b>
-          <button type="button" class="st-icon-btn" id="lb-zoom-in" aria-label="Zoom in" title="Zoom in">＋</button>
-          <button type="button" class="st-view-btn" id="lb-zoom-fit" aria-label="Fit to view" title="Fit to view">Fit</button>
-        </div>
-        <div class="lbl-warn" id="lb-warn" aria-live="polite"></div>
-      </div>
-
-      <div class="studio-preview">
-        <div class="studio-canvas-viewport" id="lb-viewport">
-          <div class="studio-canvas-wrap"><canvas id="lb-canvas" aria-label="Label sheet preview"></canvas></div>
-        </div>
-        <div class="studio-side">
           <div class="studio-pages" id="lb-pages"></div>
-          <div class="studio-hint" id="lb-hint">
-            <strong>Manual mode</strong> — the text above prints as one label.
-            Load a CSV with the file picker, or <em>Paste rows</em>, for mail merge:
-            every row becomes a label and column chips appear above.
+          <span class="lbl-sheet-pill" id="lb-sheet-pill"></span>
+        </div>
+        <div class="lbl-topbar-right">
+          <button type="button" class="btn secondary btn-sm" id="lb-guide-btn" aria-expanded="false" aria-controls="lb-guide-drawer">? Guide</button>
+          <button type="button" class="btn secondary btn-sm" id="lb-html">HTML</button>
+          <button type="button" class="btn secondary btn-sm" id="lb-print">Print</button>
+          <button type="button" class="btn secondary btn-sm" id="lb-png-all" hidden>PNG all</button>
+          <button type="button" class="btn btn-sm" id="lb-png">Download PNG</button>
+        </div>
+      </div>
+
+      <div class="lbl-studio-body">
+        <aside class="lbl-inspector">
+          <nav class="lbl-tabs" role="tablist" aria-label="Studio panels">
+            <button type="button" class="lbl-rail-btn active" data-tab="design" role="tab" aria-selected="true">Design</button>
+            <button type="button" class="lbl-rail-btn" data-tab="templates" role="tab" aria-selected="false">Templates</button>
+            <button type="button" class="lbl-rail-btn" data-tab="data" role="tab" aria-selected="false">Data <em class="lbl-rail-badge" id="lb-rail-data-badge" hidden></em></button>
+            <button type="button" class="lbl-rail-btn" data-tab="setup" role="tab" aria-selected="false">Print</button>
+          </nav>
+
+          <div class="lbl-drawer">
+            <section class="lbl-panel" data-panel="design">
+              <div class="lbl-sec">
+                <div class="lbl-sec-head">
+                  <span class="lbl-sec-label">Sheet template</span>
+                  <button type="button" class="lbl-link-btn" id="lb-browse-tpl">Visual grid →</button>
+                </div>
+                <label class="st-field"><select id="lb-tpl" aria-label="Label template">${tplOptions}</select></label>
+              </div>
+
+              <div class="lbl-sec">
+                <div class="lbl-sec-head">
+                  <span class="lbl-sec-label">Label lines</span>
+                  <div class="lbl-builder-tools">
+                    <button type="button" class="btn secondary btn-xs" id="lb-wizard" title="Auto-match CSV columns to address lines">Auto-match</button>
+                    <button type="button" class="btn secondary btn-xs" id="lb-addline">＋ Line</button>
+                  </div>
+                </div>
+                <div class="lbl-head-actions">
+                  <select id="lb-preset" data-select-size="sm" data-select-grow="1" aria-label="Content preset">${presetOptions}</select>
+                  <button type="button" class="btn secondary btn-sm" id="lb-preset-apply">Apply</button>
+                </div>
+                <div class="lbl-chips" id="lb-chips" hidden></div>
+                <div id="lb-lines"></div>
+              </div>
+
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Typography &amp; color</span></div>
+                <div class="lbl-typo-grid">
+                  <label class="st-field"><span>Font</span><select id="lb-font" aria-label="Font family">${FONTS.map(f => "<option>" + f + "</option>").join("")}</select></label>
+                  <label class="st-field"><span>Vertical align</span><select id="lb-valign" aria-label="Vertical alignment">
+                    <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option>
+                  </select></label>
+                </div>
+                <div class="lbl-color-row">
+                  <div class="lbl-swatches" role="group" aria-label="Quick colors">${swatchesHtml}</div>
+                  <label class="lbl-color-pill" title="Custom text color">
+                    <input type="color" id="lb-color" value="#000000" aria-label="Text color">
+                    <span class="lbl-color-hex" id="lb-color-hex">#000000</span>
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            <section class="lbl-panel" data-panel="templates" hidden>
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Pick a sheet template</span></div>
+                <div class="lbl-tpl-cards">${tplCards}</div>
+                <div class="lbl-custom" id="lb-custom" hidden>
+                  <label class="lbl-cf"><span>Region</span><select id="lb-c-region" data-select-size="sm"><option value="letter">US Letter</option><option value="a4">A4</option></select></label>
+                  <label class="lbl-cf"><span>W mm</span><input type="number" id="lb-c-lw" min="5" step="0.1"></label>
+                  <label class="lbl-cf"><span>H mm</span><input type="number" id="lb-c-lh" min="5" step="0.1"></label>
+                  <label class="lbl-cf"><span>Cols</span><input type="number" id="lb-c-cols" min="1" max="8"></label>
+                  <label class="lbl-cf"><span>Rows</span><input type="number" id="lb-c-rows" min="1" max="40"></label>
+                  <label class="lbl-cf"><span>Margin X</span><input type="number" id="lb-c-mX" step="0.1"></label>
+                  <label class="lbl-cf"><span>Gap X</span><input type="number" id="lb-c-gX" step="0.1"></label>
+                  <label class="lbl-cf"><span>Margin Y</span><input type="number" id="lb-c-mY" step="0.1"></label>
+                  <label class="lbl-cf"><span>Gap Y</span><input type="number" id="lb-c-gY" step="0.1"></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="lbl-panel" data-panel="data" hidden>
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head">
+                  <span class="lbl-sec-label">Mail merge data <small id="lb-data-summary">0</small></span>
+                  <button type="button" class="lbl-link-btn" id="lb-sample-data">Load 6 sample rows</button>
+                </div>
+                <div class="lbl-drop-dock" id="lb-drop-dock"></div>
+                <p class="lbl-data-stats" id="lb-data-stats"></p>
+                <div class="lbl-head-actions lbl-data-actions">
+                  <button type="button" class="btn secondary btn-sm" id="lb-paste-toggle">Paste rows</button>
+                  <select id="lb-sortcol" data-select-size="sm" aria-label="Sort column" disabled></select>
+                  <button type="button" class="st-icon-btn" id="lb-sortasc" aria-label="Sort ascending" title="Sort A to Z" disabled>↑</button>
+                  <button type="button" class="st-icon-btn" id="lb-sortdesc" aria-label="Sort descending" title="Sort Z to A" disabled>↓</button>
+                  <button type="button" class="btn secondary btn-sm" id="lb-dedupe" disabled>Dedupe</button>
+                  <button type="button" class="btn secondary btn-sm" id="lb-clear" disabled>Clear</button>
+                </div>
+                <div class="lbl-paste" id="lb-paste" hidden>
+                  <textarea id="lb-paste-text" rows="4" placeholder="Paste rows from Excel / Google Sheets (tab separated) or CSV text…" aria-label="Paste rows"></textarea>
+                  <div class="lbl-paste-opts">
+                    <label class="st-check"><input type="checkbox" id="lb-paste-header" checked> First row is header</label>
+                    <button type="button" class="btn secondary btn-sm" id="lb-paste-load">Load rows</button>
+                  </div>
+                </div>
+                <div class="lbl-tablewrap" id="lb-table"></div>
+              </div>
+            </section>
+
+            <section class="lbl-panel" data-panel="setup" hidden>
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Printer &amp; sheet calibration</span></div>
+                <div class="lbl-advanced-grid">
+                  <label class="st-field"><span>Overflow</span><select id="lb-overflow" aria-label="Overflow policy">
+                    <option value="shrink">Auto-shrink</option><option value="clip">Clip</option>
+                  </select></label>
+                  <label class="st-field"><span>Repeat</span><select id="lb-repeat" aria-label="Repeat mode">
+                    <option value="1">Each row once</option><option value="2">Each row ×2</option><option value="3">Each row ×3</option>
+                    <option value="4">Each row ×4</option><option value="first">First row × sheet</option>
+                  </select></label>
+                  <label class="st-field"><span>Offset X <b class="st-readout" id="lb-offx-r">0 mm</b></span>
+                    <input type="range" id="lb-offx" min="-3" max="3" step="0.5" value="0" aria-label="Horizontal calibration offset"></label>
+                  <label class="st-field"><span>Offset Y <b class="st-readout" id="lb-offy-r">0 mm</b></span>
+                    <input type="range" id="lb-offy" min="-3" max="3" step="0.5" value="0" aria-label="Vertical calibration offset"></label>
+                  <label class="st-check"><input type="checkbox" id="lb-guides" checked> Show guides (preview)</label>
+                  <label class="st-check"><input type="checkbox" id="lb-eguides"> Include guides in export</label>
+                  <label class="st-check"><input type="checkbox" id="lb-printall" checked> Print all sheets</label>
+                </div>
+                <p class="lbl-print-note">Print at <strong>100% / Actual size</strong> in your browser dialog — disable "Fit to page".</p>
+              </div>
+            </section>
           </div>
-        </div>
+          <div class="lbl-inspector-foot">
+            <span>Ctrl+Z Undo</span>
+            <span>·</span>
+            <span>Drop CSV anywhere</span>
+            <span>·</span>
+            <span>Click sheet cell to inspect</span>
+          </div>
+        </aside>
+
+        <main class="lbl-stage">
+          <div class="lbl-stage-canvas-grid">
+            <div class="studio-canvas-viewport" id="lb-viewport">
+              <div class="studio-canvas-wrap"><canvas id="lb-canvas" aria-label="Label sheet preview"></canvas></div>
+            </div>
+
+            <aside class="lbl-stage-right" id="lb-stage-right" aria-label="Live preview and quick sheet tools">
+              <div class="lbl-closeup-card" id="lb-closeup-card">
+                <div class="lbl-closeup-head">
+                  <strong id="lb-closeup-title">Label #1 Live Preview</strong>
+                  <span id="lb-closeup-dim"></span>
+                </div>
+                <div class="lbl-closeup-canvas-wrap">
+                  <canvas id="lb-closeup-canvas" aria-label="Single label close-up preview"></canvas>
+                </div>
+                <div class="lbl-closeup-foot">
+                  <span class="lbl-closeup-note">Dashed inner frame = safe print zone</span>
+                  <div class="lbl-slot-stepper" role="group" aria-label="Inspect label slot">
+                    <button type="button" class="st-icon-btn" id="lb-slot-prev" aria-label="Previous label">‹</button>
+                    <span id="lb-slot-readout">1 / 30</span>
+                    <button type="button" class="st-icon-btn" id="lb-slot-next" aria-label="Next label">›</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lbl-merge-card" id="lb-merge-card">
+                <div class="lbl-closeup-head">
+                  <strong id="lb-merge-title">Quick Start Packs</strong>
+                  <div class="lbl-merge-head-right">
+                    <span id="lb-merge-count">Manual mode</span>
+                    <button type="button" class="lbl-inline-link" id="lb-clear-right" hidden>Clear</button>
+                  </div>
+                </div>
+                <div id="lb-samples-box">
+                  <div class="lbl-pack-grid">
+                    <button type="button" class="lbl-pack-btn" data-pack="addresses">
+                      <strong>US Mailing List</strong>
+                      <small>6 addresses · 30/sheet</small>
+                    </button>
+                    <button type="button" class="lbl-pack-btn" data-pack="badges">
+                      <strong>Event Badges</strong>
+                      <small>6 badges · Avery 5390</small>
+                    </button>
+                    <button type="button" class="lbl-pack-btn" data-pack="inventory">
+                      <strong>SKU / Bin Tags</strong>
+                      <small>6 warehouse tags · numbered</small>
+                    </button>
+                  </div>
+                  <label class="st-check lbl-fill-row">
+                    <input type="checkbox" id="lb-fill-manual">
+                    <span id="lb-fill-manual-lbl">Fill entire sheet (×30)</span>
+                  </label>
+                </div>
+                <div id="lb-queue-box" hidden>
+                  <div class="lbl-queue-list" id="lb-queue-list"></div>
+                </div>
+              </div>
+
+              <div class="lbl-specs-card">
+                <div class="lbl-specs-grid">
+                  <div><small>Grid</small><strong id="lb-spec-grid">3 × 10 (30/sheet)</strong></div>
+                  <div><small>Paper</small><strong id="lb-spec-paper">US Letter (8.5 × 11 in)</strong></div>
+                </div>
+                <div class="lbl-nudge-row">
+                  <div class="lbl-nudge-item">
+                    <span>Offset X</span>
+                    <div class="lbl-nudge-ctrl">
+                      <button type="button" class="st-icon-btn" id="lb-q-offx-dec" aria-label="Nudge X left">−</button>
+                      <b id="lb-q-offx-v">0 mm</b>
+                      <button type="button" class="st-icon-btn" id="lb-q-offx-inc" aria-label="Nudge X right">＋</button>
+                    </div>
+                  </div>
+                  <div class="lbl-nudge-item">
+                    <span>Offset Y</span>
+                    <div class="lbl-nudge-ctrl">
+                      <button type="button" class="st-icon-btn" id="lb-q-offy-dec" aria-label="Nudge Y up">−</button>
+                      <b id="lb-q-offy-v">0 mm</b>
+                      <button type="button" class="st-icon-btn" id="lb-q-offy-inc" aria-label="Nudge Y down">＋</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="lbl-specs-actions">
+                  <label class="st-check"><input type="checkbox" id="lb-quick-guides" checked> Show cut guides</label>
+                  <span class="lbl-out-tag">300 DPI · Vector Print</span>
+                </div>
+                <div class="lbl-warn" id="lb-warn" aria-live="polite"></div>
+              </div>
+            </aside>
+          </div>
+
+          <div class="lbl-stage-foot">
+            <div class="lbl-stage-tip" id="lb-hint"></div>
+            <div class="lbl-stage-foot-right">
+              <div class="studio-meta" id="lb-meta" aria-live="polite"></div>
+              <div class="st-zoom-group">
+                <button type="button" class="st-icon-btn" id="lb-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+                <b class="st-readout" id="lb-zoom">100%</b>
+                <button type="button" class="st-icon-btn" id="lb-zoom-in" aria-label="Zoom in" title="Zoom in">＋</button>
+                <button type="button" class="st-view-btn" id="lb-zoom-fit" aria-label="Fit height" title="Fit full sheet height">Fit</button>
+                <button type="button" class="st-view-btn" id="lb-zoom-fill" aria-label="Enlarge sheet" title="Enlarge sheet (140%)">Expand</button>
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
 
-      <div class="studio-bar">
-        <div class="studio-meta" id="lb-meta" aria-live="polite"></div>
-        <div class="studio-actions">
-          <button type="button" class="btn" id="lb-png">PNG (300 DPI)</button>
-          <button type="button" class="btn secondary" id="lb-png-all" hidden>PNG all pages</button>
-          <label class="st-check" title="Uncheck to print only the sheet shown in the preview"><input type="checkbox" id="lb-printall" checked> Print all sheets</label>
-          <button type="button" class="btn" id="lb-print">Print</button>
-          <button type="button" class="btn secondary" id="lb-html">HTML</button>
-        </div>
-      </div>
-
-      <div class="studio-bar">
-        <div class="studio-actions">
-          <button type="button" class="btn secondary" id="lb-undo" title="Undo (Ctrl+Z)">↩ Undo</button>
-          <button type="button" class="btn secondary" id="lb-redo" title="Redo (Ctrl+Shift+Z)">↪ Redo</button>
-        </div>
-        <div class="studio-actions">
-          <button type="button" class="btn secondary" id="lb-save">Save preset</button>
-          <button type="button" class="btn secondary" id="lb-load">Load preset</button>
-          <button type="button" class="btn secondary" id="lb-exportjson">Export JSON</button>
-          <button type="button" class="btn secondary" id="lb-importjson">Import JSON</button>
-          <input type="file" id="lb-import" accept=".json,application/json" hidden>
+      <div class="lbl-guide-drawer" id="lb-guide-drawer" hidden role="dialog" aria-modal="true" aria-label="Tool guide and FAQ">
+        <div class="lbl-guide-panel">
+          <div class="lbl-guide-head">
+            <strong>Avery 5160 Label Maker — Guide &amp; FAQ</strong>
+            <button type="button" class="st-icon-btn" id="lb-guide-close" aria-label="Close guide">✕</button>
+          </div>
+          <div class="lbl-guide-body" id="lb-guide-body"></div>
         </div>
       </div>`;
 
+    const existingDrop = document.getElementById("drop");
+    const dropDock = $("#lb-drop-dock");
+    if (existingDrop && dropDock) {
+      const strong = existingDrop.querySelector("strong");
+      const sub = existingDrop.querySelector("span");
+      if (strong) strong.textContent = "Drop CSV file here";
+      if (sub) sub.textContent = "or click to browse from your device";
+      dropDock.appendChild(existingDrop);
+    }
+
+    const guideBody = $("#lb-guide-body");
+    if (guideBody) {
+      ["#quick-answer", "#tool-details", ".related-tools"].forEach(sel => {
+        const node = document.querySelector(sel);
+        if (node) guideBody.appendChild(node);
+      });
+    }
+
+    // Drag-and-drop CSV anywhere on the studio
+    root.addEventListener("dragover", e => { e.preventDefault(); });
+    root.addEventListener("drop", e => {
+      if (e.target.closest("#drop")) return;
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      e.preventDefault();
+      f.text().then(t => addCsv(t, f.name)).catch(() => {});
+    });
+
     syncControls();
+    enhanceSelects(root);
     renderBuilder();
     renderData();
     bindControls();

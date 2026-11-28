@@ -23,6 +23,7 @@ function assetVersion(relPath) {
 const version = assetVersion('public/assets/favicon.svg');
 const logo = `/assets/favicon.svg${version}`;
 const stylesHref = `/styles.css${assetVersion('src/styles/styles.css')}`;
+const toolStylesHref = `/tool-page-pro.css${assetVersion('src/styles/tool-page-pro.css')}`;
 const headerSrc = `/header.js${assetVersion('src/core/header.js')}`;
 
 function iconLinks() {
@@ -35,4 +36,4 @@ function iconLinks() {
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png${version}">`;
 }
 
-module.exports = { version, logo, stylesHref, headerSrc, iconLinks };
+module.exports = { version, logo, stylesHref, toolStylesHref, headerSrc, iconLinks };

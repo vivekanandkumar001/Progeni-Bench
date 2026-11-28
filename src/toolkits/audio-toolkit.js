@@ -1817,6 +1817,21 @@
     return { outputs: [textOut(safeName(file.name, "") + "-loudness.txt", lines.join("\n"))], errors: [], report: m || {} };
   }
 
+  async function audioStudio(ctx) {
+    const v = ctx.values || {};
+    const file = ctx.files[0];
+    const target = clamp(num(v.target, -16), -24, -8);
+    const fadeIn = clamp(num(v.fadeIn, 1), 0, 10);
+    const br = clamp(num(v.bitrate, 192), 64, 320);
+    const wav = await fileToWavBytes(file, ctx.onProgress);
+    ctx.onProgress(55, "Normalising loudness & encoding MP3");
+    const af = ["loudnorm=I=" + target + ":TP=-1:LRA=11"].concat(fadeIn > 0 ? ["afade=t=in:st=0:d=" + fadeIn] : []).join(",");
+    const args = ["-hide_banner", "-y", "-i", "in.wav", "-af", af, "-c:a", "libmp3lame", "-b:a", br + "k", "out.mp3"];
+    const bytes = await ffRun(null, "in.wav", wav.bytes, args, "out.mp3");
+    const blob = new Blob([bytes], { type: "audio/mpeg" });
+    return { outputs: [audioOut(safeName(file.name, "") + "-studio.mp3", blob, "Normalised to " + target + " LUFS" + (fadeIn > 0 ? ", " + fadeIn + "s fade-in" : "") + ", MP3 " + br + " kbps.")], errors: [] };
+  }
+
   /* ============================================================ processor map */
   /*
    * Handler id -> function. mountTool refuses to mount a tool whose handler is
@@ -1870,7 +1885,8 @@
     audioDedupe: audioDedupe,
     mimeCheck: mimeCheck,
     playerSnippet: playerSnippet,
-    rssValidate: rssValidate
+    rssValidate: rssValidate,
+    audioStudio: audioStudio
   };
 
   core.PROCESSORS = PROCESSORS;
@@ -1884,6 +1900,7 @@
     (urls || []).length = 0;
   }
   function unmount() {
+    if (typeof window !== "undefined" && window.ProWorkbench) window.ProWorkbench.unmount();
     if (!active) return;
     revokeAll(active.urls || []);
     if (active.cleanup) { try { active.cleanup(); } catch (_) {} }
@@ -2105,6 +2122,771 @@
 
   /* ============================================ interactive page mounting */
 
+  function makeDemoAudioWav(kind) {
+    const sr = 44100;
+    if (kind === "voice") {
+      const dur = 2.6, len = Math.floor(sr * dur);
+      const ch = new Float32Array(len);
+      const segs = [[0.08, 0.72, 185], [0.95, 1.55, 220], [1.85, 2.45, 175]];
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        let v = 0;
+        for (let s = 0; s < segs.length; s++) {
+          if (t >= segs[s][0] && t <= segs[s][1]) {
+            const lt = t - segs[s][0], durS = segs[s][1] - segs[s][0];
+            const env = Math.sin(Math.PI * (lt / durS)) * (0.7 + 0.3 * Math.sin(2 * Math.PI * 5 * lt));
+            const f0 = segs[s][2];
+            v += env * (0.45 * Math.sin(2 * Math.PI * f0 * t) + 0.25 * Math.sin(2 * Math.PI * f0 * 2 * t) + 0.12 * Math.sin(2 * Math.PI * f0 * 3 * t));
+          }
+        }
+        ch[i] = v * 0.6;
+      }
+      return { blob: encodeWav([ch], sr, { bits: 16 }), name: "sample-speech-cadence.wav", desc: "2.6s Mono Voice" };
+    }
+    if (kind === "beat") {
+      const dur = 3.0, len = Math.floor(sr * dur);
+      const l = new Float32Array(len), r = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const beatPos = t % 0.5;
+        const kick = Math.exp(-beatPos * 26) * Math.sin(2 * Math.PI * (120 - beatPos * 180) * beatPos);
+        const hi = Math.exp(-((t + 0.25) % 0.5) * 48) * (Math.sin(2 * Math.PI * 1850 * t) * 0.22);
+        const v = (kick * 0.65 + hi) * Math.min(1, (dur - t) * 8);
+        l[i] = v; r[i] = v * 0.92;
+      }
+      return { blob: encodeWav([l, r], sr, { bits: 16 }), name: "sample-120bpm-beat.wav", desc: "3.0s Stereo Beat" };
+    }
+    const dur = 2.4, len = Math.floor(sr * dur);
+    const l = new Float32Array(len), r = new Float32Array(len);
+    const notes = [261.63, 329.63, 392.0, 523.25];
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const idx = Math.min(notes.length - 1, Math.floor(t / 0.6));
+      const lt = t - idx * 0.6;
+      const env = Math.sin(Math.min(1, lt * 16) * Math.PI * 0.5) * Math.exp(-lt * 2.2) * Math.min(1, (dur - t) * 10);
+      const freq = notes[idx];
+      l[i] = env * (0.42 * Math.sin(2 * Math.PI * freq * t) + 0.14 * Math.sin(2 * Math.PI * freq * 2 * t));
+      r[i] = env * (0.42 * Math.sin(2 * Math.PI * freq * t + 0.2) + 0.14 * Math.sin(2 * Math.PI * freq * 2 * t));
+    }
+    return { blob: encodeWav([l, r], sr, { bits: 16 }), name: "sample-chord-loop.wav", desc: "2.4s Stereo Loop" };
+  }
+
+  function compactAudioFieldHtml(opt, idx) {
+    const id = "atk-opt-" + idx;
+    const key = esc(opt.key);
+    const show = opt.showIf ? ' data-show="' + esc(opt.showIf.key) + ":" + esc((opt.showIf.value || []).join("|")) + '"' : "";
+    if (opt.type === "checkbox") {
+      return '<label class="lbl-chk cmp-compact-chk"' + show + '><input id="' + id + '" type="checkbox" data-opt="' + key + '"' + (opt.value ? " checked" : "") + "><span>" + esc(opt.label) + "</span></label>";
+    }
+    if (opt.type === "select") {
+      return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><select id="' + id + '" data-opt="' + key + '">' +
+        (opt.options || []).map(function (o) {
+          return '<option value="' + esc(o.value) + '"' + (String(o.value) === String(opt.value) ? " selected" : "") + ">" + esc(o.label) + "</option>";
+        }).join("") + "</select></label>";
+    }
+    if (opt.type === "range") {
+      return '<label class="st-field cmp-range-field"' + show + '><span class="cmp-range-top"><em>' + esc(opt.label) + '</em><output id="' + id + '-out" for="' + id + '">' + esc(opt.value) + "</output></span>" +
+        '<input id="' + id + '" type="range" data-opt="' + key + '" min="' + opt.min + '" max="' + opt.max + '" step="' + (opt.step || 1) + '" value="' + esc(opt.value) + '"></label>';
+    }
+    if (opt.type === "color") {
+      return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><span class="lbl-color-pill cmp-color-field"><input id="' + id + '" type="color" data-opt="' + key + '" value="' + esc(opt.value) + '"><code class="lbl-color-hex">' + esc(String(opt.value).toUpperCase()) + "</code></span></label>";
+    }
+    if (opt.type === "textarea") {
+      return '<details class="atk-paste-details"' + show + '><summary>Paste or edit ' + esc(opt.label.toLowerCase()) + '</summary><textarea id="' + id + '" data-opt="' + key + '" rows="3" spellcheck="false">' + esc(opt.value) + "</textarea></details>";
+    }
+    return '<label class="st-field"' + show + "><span>" + esc(opt.label) + '</span><input id="' + id + '" type="' + (opt.type === "number" ? "number" : "text") + '" data-opt="' + key + '" value="' + esc(opt.value) + '"' +
+      (opt.min != null ? ' min="' + opt.min + '"' : "") + (opt.max != null ? ' max="' + opt.max + '"' : "") + (opt.step != null ? ' step="' + opt.step + '"' : "") + "></label>";
+  }
+
+  function renderAudioOptionSections(tool) {
+    const all = (tool.options || []).map(function (o, idx) { return { opt: o, idx: idx }; });
+    const outKeys = new Set(["format", "bitrate", "codec"]);
+    const primary = all.filter(function (x) { return !outKeys.has(x.opt.key); });
+    const output = all.filter(function (x) { return outKeys.has(x.opt.key); });
+    const packRows = function (items) {
+      const html = [];
+      let chks = [], pair = [];
+      const flushChks = function () { if (chks.length) { html.push('<div class="cmp-chk-row">' + chks.join("") + "</div>"); chks = []; } };
+      const flushPair = function () {
+        if (!pair.length) return;
+        html.push(pair.length === 2 ? ('<div class="cmp-two-col">' + pair[0] + pair[1] + "</div>") : pair[0]);
+        pair = [];
+      };
+      items.forEach(function (item) {
+        const f = compactAudioFieldHtml(item.opt, item.idx);
+        if (item.opt.type === "checkbox") { flushPair(); chks.push(f); }
+        else if (item.opt.type === "text" || item.opt.type === "textarea") { flushChks(); flushPair(); html.push(f); }
+        else { flushChks(); pair.push(f); if (pair.length === 2) flushPair(); }
+      });
+      flushPair(); flushChks();
+      return html.join("");
+    };
+    let s1 = "";
+    if (primary.length) {
+      s1 = '<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">' + esc(tool.name) + " Settings</span></div>" + packRows(primary) + "</div>";
+    } else if (!output.length) {
+      s1 = '<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">Ready to Run</span></div><p class="lbl-note">No extra adjustments needed — drop audio or pick a sample below.</p></div>';
+    }
+    let s2 = "";
+    if (output.length) {
+      s2 = '<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">Output Format &amp; Quality</span></div>' + packRows(output) + "</div>";
+    }
+    return s1 + s2;
+  }
+
+  function audioPresetsFor(tool) {
+    const id = tool.id;
+    if (id === "convert" || id === "compress" || id === "to-mp3" || id === "to-m4a" || id === "to-ogg" || id === "audio-studio") {
+      return [
+        { id: "podcast", name: "Podcast Voice", tag: "128k", sub: "Balanced clarity & compact size", values: { format: "mp3", bitrate: "128", target: "-16", fadeIn: 1 } },
+        { id: "music", name: "Studio Crisp", tag: "192k", sub: "Clean music export", values: { format: "mp3", bitrate: "192", target: "-14", fadeIn: 0.5 } },
+        { id: "hq", name: "Archival Max", tag: "320k", sub: "Maximum fidelity audio", values: { format: "mp3", bitrate: "320", target: "-14", fadeIn: 0 } },
+        { id: "small", name: "Tiny Web Share", tag: "64k", sub: "Compact size for messaging", values: { format: "ogg", bitrate: "64", target: "-16", fadeIn: 1 } }
+      ];
+    }
+    if (id === "tone-generator") {
+      return [
+        { id: "a440", name: "Concert A4 (440 Hz)", tag: "440 Hz", sub: "Standard tuning reference", values: { frequency: 440, duration: 3, wave: "sine", amplitude: 0.35 } },
+        { id: "bass", name: "Sub Bass Check (60 Hz)", tag: "60 Hz", sub: "Test headphones & subwoofer", values: { frequency: 60, duration: 4, wave: "sine", amplitude: 0.45 } },
+        { id: "1k", name: "Line Test (1000 Hz)", tag: "1 kHz", sub: "Broadcast calibration tone", values: { frequency: 1000, duration: 3, wave: "sine", amplitude: 0.25 } }
+      ];
+    }
+    if (id === "noise-generator") {
+      return [
+        { id: "pink", name: "Pink Noise (Focus)", tag: "Pink", sub: "Warm balanced mask sound", values: { colour: "pink", duration: 5, amplitude: 0.3 } },
+        { id: "brown", name: "Brown Noise (Deep)", tag: "Brown", sub: "Soft low rumble for sleep", values: { colour: "brown", duration: 5, amplitude: 0.35 } },
+        { id: "white", name: "White Noise (Static)", tag: "White", sub: "Full-spectrum speaker test", values: { colour: "white", duration: 4, amplitude: 0.2 } }
+      ];
+    }
+    if (id === "metronome") {
+      return [
+        { id: "slow", name: "Relaxed Groove", tag: "80 BPM", sub: "4/4 steady ballad tempo", values: { bpm: 80, beats: 4 } },
+        { id: "std", name: "Standard Pop", tag: "120 BPM", sub: "Classic 4/4 pulse", values: { bpm: 120, beats: 4 } },
+        { id: "waltz", name: "Waltz 3/4 Time", tag: "105 BPM", sub: "3 beats per bar accent", values: { bpm: 105, beats: 3 } }
+      ];
+    }
+    if (id === "loudness-normalizer" || id === "volume-adjust" || id === "loudness-analyzer") {
+      return [
+        { id: "stream", name: "Streaming (-14 LUFS)", tag: "-14", sub: "Spotify / YouTube target", values: { target: "-14", mode: "lufs" } },
+        { id: "pod", name: "Podcast (-16 LUFS)", tag: "-16", sub: "Apple / web speech target", values: { target: "-16", mode: "lufs" } },
+        { id: "book", name: "Audiobook (-19 LUFS)", tag: "-19", sub: "Even relaxed voice level", values: { target: "-19", mode: "lufs" } }
+      ];
+    }
+    if (id === "waveform-image") {
+      return [
+        { id: "bench", name: "Bench Blue", tag: "Light", sub: "Crisp blue bars on white", values: { width: 1200, height: 240, bar: "#1d4ed8", background: "#ffffff", style: "bars" } },
+        { id: "dark", name: "Dark Studio", tag: "Dark", sub: "Bright sky bars on slate", values: { width: 1200, height: 240, bar: "#38bdf8", background: "#0f172a", style: "mirror" } }
+      ];
+    }
+    return [
+      { id: "def", name: "Recommended", tag: "Default", sub: "Balanced local settings", values: {} }
+    ];
+  }
+
+  function mountAudioStudioPro(tool, app) {
+    const isRecorder = tool.handler === "record";
+    const isMicCheck = tool.handler === "micCheck";
+    const isMetronome = tool.handler === "metronome";
+    const isLiveAudio = isRecorder || isMicCheck || isMetronome;
+    const multi = (tool.maxFiles || 1) > 1;
+    const presets = audioPresetsFor(tool);
+    const tab1Label = tool.id === "audio-studio" ? "Chain" : (tool.category === "convert" ? "Format" : tool.category === "edit" ? "Edit" : tool.category === "clean" ? "Clean" : tool.category === "record" ? "Live" : tool.category === "metadata" ? "Analyse" : "Controls");
+
+    document.body.classList.add("pro-tool-page", "pro-workbench");
+    document.body.classList.remove("pro-workbench-tool");
+    if (!document.querySelector('link[href^="/tool-page-pro.css"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet"; link.href = "/tool-page-pro.css";
+      document.head.appendChild(link);
+    }
+
+    const demoSvgs = {
+      melody: '<svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#0f172a"/><path d="M8 27 Q18 8 28 27 T48 27 T68 27 T80 27" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/><rect x="14" y="18" width="4" height="18" rx="2" fill="#93c5fd"/><rect x="70" y="16" width="4" height="22" rx="2" fill="#93c5fd"/></svg>',
+      voice: '<svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#eff6ff"/><rect x="16" y="18" width="6" height="18" rx="3" fill="#2563eb"/><rect x="26" y="10" width="6" height="34" rx="3" fill="#173fbd"/><rect x="36" y="21" width="6" height="12" rx="3" fill="#60a5fa"/><rect x="46" y="14" width="6" height="26" rx="3" fill="#173fbd"/><rect x="56" y="23" width="6" height="8" rx="3" fill="#93c5fd"/><rect x="66" y="16" width="6" height="22" rx="3" fill="#2563eb"/></svg>',
+      beat: '<svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#1e293b"/><rect x="12" y="12" width="6" height="30" rx="2" fill="#f59e0b"/><rect x="28" y="20" width="6" height="14" rx="2" fill="#38bdf8"/><rect x="44" y="10" width="6" height="34" rx="2" fill="#f59e0b"/><rect x="60" y="20" width="6" height="14" rx="2" fill="#38bdf8"/><rect x="74" y="14" width="6" height="26" rx="2" fill="#f59e0b"/></svg>'
+    };
+
+    const dropSectionHtml = tool.requiresFile === false
+      ? '<div class="lbl-sec lbl-sec--last"><div class="itk-progress" id="atk-progress" aria-live="polite"><div class="itk-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="atk-bar-fill"></span></div><p id="atk-status">Ready · Zero uploads</p></div></div>'
+      : '<div class="lbl-sec lbl-sec--last">' +
+          '<div id="atk-drop" class="drop cmp-compact-drop" role="button" tabindex="0">' +
+            '<strong>Drop ' + (multi ? "audio files" : "an audio file") + ' or click</strong>' +
+            '<span>MP3, WAV, FLAC, M4A, OGG · Stays on device</span>' +
+            '<input id="atk-file" type="file" accept="' + AUDIO_ACCEPT + '" ' + (multi ? "multiple" : "") + ' hidden>' +
+          "</div>" +
+          '<div class="itk-progress" id="atk-progress" aria-live="polite"><div class="itk-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="atk-bar-fill"></span></div><p id="atk-status">Ready · Zero uploads</p></div>' +
+        "</div>";
+
+    const mainBtnLabel = isLiveAudio ? "" : (tool.action || "Process");
+
+    app.innerHTML =
+      '<div class="studio lbl-studio cmp-studio atk-studio">' +
+        '<div class="lbl-topbar">' +
+          '<div class="lbl-topbar-left">' +
+            '<div class="lbl-brand-pill">' +
+              '<span class="lbl-brand-title">' + esc(tool.name) + "</span>" +
+              '<span class="lbl-brand-badge">Zero uploads</span>' +
+            "</div>" +
+            (tool.requiresFile !== false
+              ? '<button type="button" class="btn secondary btn-sm lbl-import-btn" id="atk-import-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Open Audio</span></button>'
+              : "") +
+            (!isRecorder && !isMicCheck ? '<button type="button" class="btn secondary btn-sm" id="atk-sample-top">Try sample</button>' : "") +
+            '<button type="button" class="btn secondary btn-sm" id="atk-reset">Clear</button>' +
+          "</div>" +
+          '<div class="lbl-topbar-center">' +
+            '<div class="lbl-view-seg" role="group" aria-label="Workspace view">' +
+              '<button type="button" class="lbl-view-btn active" data-atk-view="studio" aria-pressed="true">Studio</button>' +
+              '<button type="button" class="lbl-view-btn" data-atk-view="results" aria-pressed="false">Output</button>' +
+            "</div>" +
+            '<span class="lbl-sheet-pill" id="atk-top-pill">' + esc(tool.engine === "ffmpeg" ? "FFmpeg Local" : isLiveAudio ? "Live Web Audio" : "Web Audio") + "</span>" +
+          "</div>" +
+          '<div class="lbl-topbar-right">' +
+            '<a class="btn secondary btn-sm wb-back-link" href="/audio/">Audio tools</a>' +
+            '<button type="button" class="btn secondary btn-sm" id="atk-guide-btn" aria-expanded="false" aria-controls="cmp-guide-drawer">? Guide</button>' +
+            (mainBtnLabel ? '<button type="button" class="btn btn-sm" id="atk-run">' + esc(mainBtnLabel) + "</button>" : "") +
+          "</div>" +
+        "</div>" +
+
+        '<div class="lbl-studio-body">' +
+          '<aside class="lbl-inspector">' +
+            '<nav class="lbl-tabs" role="tablist" aria-label="Audio controls">' +
+              '<button type="button" class="lbl-rail-btn active" data-atk-tab="main" role="tab" aria-selected="true">' + esc(tab1Label) + "</button>" +
+              '<button type="button" class="lbl-rail-btn" data-atk-tab="presets" role="tab" aria-selected="false">Presets</button>' +
+              '<button type="button" class="lbl-rail-btn" data-atk-tab="files" role="tab" aria-selected="false">Files <em class="lbl-rail-badge" id="atk-files-badge" hidden></em></button>' +
+            "</nav>" +
+
+            '<div class="lbl-drawer">' +
+              '<form id="atk-form" novalidate>' +
+                '<section class="lbl-panel" data-atk-panel="main">' +
+                  renderAudioOptionSections(tool) +
+                  dropSectionHtml +
+                "</section>" +
+
+                '<section class="lbl-panel" data-atk-panel="presets" hidden>' +
+                  '<div class="lbl-sec lbl-sec--last">' +
+                    '<div class="lbl-sec-head"><span class="lbl-sec-label">Quick Presets</span></div>' +
+                    '<div class="lbl-tpl-cards cmp-preset-cards">' +
+                      presets.map(function (p) {
+                        return '<button type="button" class="lbl-tpl-card cmp-preset-card" data-atk-preset="' + esc(p.id) + '">' +
+                          '<span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>' + esc(p.name) + '</strong><span class="lbl-tpl-up">' + esc(p.tag) + "</span></span>" +
+                          "<small>" + esc(p.sub) + "</small></span></button>";
+                      }).join("") +
+                    "</div>" +
+                  "</div>" +
+                "</section>" +
+
+                '<section class="lbl-panel" data-atk-panel="files" hidden>' +
+                  '<div class="lbl-sec lbl-sec--last">' +
+                    '<div class="lbl-sec-head"><span class="lbl-sec-label">Loaded Audio</span>' +
+                      (tool.requiresFile !== false ? '<button type="button" class="lbl-link-btn" id="atk-add-more">+ Add file</button>' : "") +
+                    "</div>" +
+                    '<div id="atk-files" class="itk-files" aria-live="polite"><p class="lbl-data-empty">No audio loaded yet.</p></div>' +
+                  "</div>" +
+                "</section>" +
+              "</form>" +
+            "</div>" +
+
+            '<div class="lbl-inspector-foot"><span>' + esc(engineShort(tool)) + '</span><span>·</span><span>Nothing leaves your browser</span></div>' +
+          "</aside>" +
+
+          '<main class="lbl-stage">' +
+            '<div class="lbl-stage-canvas-grid" id="cmp-canvas-grid">' +
+              '<div class="studio-canvas-viewport cmp-viewport" id="cmp-viewport">' +
+                '<div class="cmp-empty-stage" id="atk-empty-stage"' + (isLiveAudio || tool.requiresFile === false ? " hidden" : "") + '>' +
+                  '<button type="button" class="cmp-hero-drop" id="atk-hero-drop">' +
+                    '<span class="cmp-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>' +
+                    '<strong>Drop audio files here or click to open</strong>' +
+                    '<span class="cmp-hero-sub">' + esc(tool.summary) + " — 100% locally.</span>" +
+                  "</button>" +
+                  '<div class="cmp-hero-samples">' +
+                    '<button type="button" class="cmp-sample-tile" data-atk-demo="melody">' + demoSvgs.melody + '<div><strong>Warm Chord Loop</strong><small>2.4s Stereo WAV</small></div></button>' +
+                    '<button type="button" class="cmp-sample-tile" data-atk-demo="voice">' + demoSvgs.voice + '<div><strong>Voice Cadence</strong><small>2.6s Mono Speech</small></div></button>' +
+                    '<button type="button" class="cmp-sample-tile" data-atk-demo="beat">' + demoSvgs.beat + '<div><strong>120 BPM Beat</strong><small>3.0s Drum Pulse</small></div></button>' +
+                  "</div>" +
+                "</div>" +
+
+                '<div class="atk-wave-deck" id="atk-wave-deck"' + (isLiveAudio || tool.requiresFile !== false ? " hidden" : "") + '>' +
+                  '<div class="atk-wave-card" id="atk-input-card"' + (tool.requiresFile === false ? " hidden" : "") + '>' +
+                    '<div class="atk-wave-head">' +
+                      '<strong id="atk-track-name">No audio loaded</strong>' +
+                      '<span class="atk-wave-meta" id="atk-track-specs">—</span>' +
+                    "</div>" +
+                    '<div class="atk-wave-wrap">' +
+                      '<canvas class="atk-wave-canvas" id="atk-wave" aria-label="Input waveform"></canvas>' +
+                      '<span class="atk-playhead" id="atk-playhead"></span>' +
+                    "</div>" +
+                    '<div class="atk-transport-bar">' +
+                      '<div class="atk-transport-btns">' +
+                        '<button type="button" class="btn btn-sm" id="atk-play">▶ Play Input</button>' +
+                        '<button type="button" class="btn secondary btn-sm" id="atk-stop">■ Stop</button>' +
+                      "</div>" +
+                      '<span class="atk-time-badge" id="atk-time">0:00.00</span>' +
+                    "</div>" +
+                  "</div>" +
+                  '<div class="atk-results-wrap" id="atk-results">' +
+                    (tool.requiresFile === false && !isLiveAudio
+                      ? '<div class="atk-wave-card"><div class="atk-wave-head"><strong>' + esc(tool.name) + '</strong><span class="atk-wave-meta">Ready to generate</span></div><p class="lbl-note" style="margin:0">' + esc(tool.summary) + ' Adjust settings on the left or click <strong>' + esc(mainBtnLabel) + '</strong>.</p></div>'
+                      : "") +
+                  "</div>" +
+                "</div>" +
+
+                (isRecorder
+                  ? '<div class="atk-live-card" id="atk-recorder">' +
+                      '<strong>Voice Recorder</strong>' +
+                      '<p class="lbl-note" style="margin:0">Press Start recording to capture microphone audio privately inside your browser.</p>' +
+                      '<div class="atk-live-readout" id="atk-timer">0:00.0</div>' +
+                      '<div class="atk-meter" aria-hidden="true"><span id="atk-meter-fill"></span></div>' +
+                      '<div class="atk-transport-btns" style="justify-content:center">' +
+                        '<button class="btn btn-lg" type="button" id="atk-rec">Start Recording</button>' +
+                        '<button class="btn secondary btn-lg" type="button" id="atk-rec-stop" hidden>Stop &amp; Save</button>' +
+                      "</div>" +
+                    "</div>"
+                  : "") +
+                (isMicCheck
+                  ? '<div class="atk-live-card" id="atk-mic">' +
+                      '<strong>Microphone Level Check</strong>' +
+                      '<p class="lbl-note" style="margin:0">Watches your live microphone peak level without saving or recording any audio.</p>' +
+                      '<div class="atk-live-readout" id="atk-timer">Ready</div>' +
+                      '<div class="atk-meter" aria-hidden="true"><span id="atk-meter-fill"></span></div>' +
+                      '<div class="atk-transport-btns" style="justify-content:center">' +
+                        '<button class="btn btn-lg" type="button" id="atk-mic-start">Start Mic Test</button>' +
+                        '<button class="btn secondary btn-lg" type="button" id="atk-mic-stop" hidden>Stop Test</button>' +
+                      "</div>" +
+                    "</div>"
+                  : "") +
+                (isMetronome
+                  ? '<div class="atk-live-card" id="atk-metro-panel">' +
+                      '<strong>Browser Metronome</strong>' +
+                      '<p class="lbl-note" style="margin:0">Synthesizes an accurate click track locally. Tempo changes apply on the next beat.</p>' +
+                      '<div class="atk-live-readout" id="atk-beat">Ready · 120 BPM</div>' +
+                      '<div class="atk-beat-flash" id="atk-beat-dots">' +
+                        '<span class="atk-beat-dot"></span><span class="atk-beat-dot"></span><span class="atk-beat-dot"></span><span class="atk-beat-dot"></span>' +
+                      "</div>" +
+                      '<div class="atk-transport-btns" style="justify-content:center">' +
+                        '<button class="btn btn-lg" type="button" id="atk-metro">Start Metronome</button>' +
+                        '<button class="btn secondary btn-lg" type="button" id="atk-metro-stop" hidden>Stop</button>' +
+                      "</div>" +
+                    "</div>"
+                  : "") +
+              "</div>" +
+
+              '<aside class="lbl-stage-right" id="cmp-stage-right" aria-label="Track summary, presets, and samples">' +
+                '<div class="lbl-closeup-card">' +
+                  '<div class="lbl-closeup-head">' +
+                    '<strong>Audio Summary</strong>' +
+                    '<span class="cmp-saved-pill" id="atk-sum-pill">' + (isLiveAudio ? "Live Studio" : tool.requiresFile === false ? "Ready" : "Waiting for audio") + "</span>" +
+                  "</div>" +
+                  '<div class="cmp-meter-card">' +
+                    '<div class="cmp-bytes-row">' +
+                      '<div><small>Input</small><strong id="atk-orig-size">' + (tool.requiresFile === false ? "Built-in" : "—") + "</strong></div>" +
+                      '<div class="cmp-arrow" aria-hidden="true">→</div>' +
+                      '<div><small>Output</small><strong id="atk-out-size">—</strong></div>' +
+                    "</div>" +
+                    '<div class="cmp-bar-track"><span class="cmp-bar-fill" id="atk-savings-bar" style="width:0%"></span></div>' +
+                    '<div class="cmp-dims-row">' +
+                      '<span id="atk-dur-text">Duration: —</span>' +
+                      '<span id="atk-fmt-text">' + esc(tool.outputs && tool.outputs.length ? tool.outputs.join(" / ") : "Audio") + "</span>" +
+                    "</div>" +
+                  "</div>" +
+                  '<div class="lbl-closeup-foot">' +
+                    '<span class="lbl-closeup-note">Private in-browser processing</span>' +
+                    (mainBtnLabel ? '<button type="button" class="btn btn-xs" id="atk-run-side">' + esc(mainBtnLabel) + "</button>" : "") +
+                  "</div>" +
+                "</div>" +
+
+                '<div class="lbl-specs-card">' +
+                  '<div class="lbl-specs-head"><strong>Quick Presets</strong><span class="lbl-out-tag">1-click apply</span></div>' +
+                  '<div class="cmp-race-list" id="atk-quick-presets">' +
+                    presets.slice(0, 3).map(function (p) {
+                      return '<button type="button" class="cmp-race-row" data-atk-preset="' + esc(p.id) + '">' +
+                        '<span class="cmp-race-name"><strong>' + esc(p.name) + "</strong></span>" +
+                        '<span class="cmp-race-size"><b>' + esc(p.tag) + "</b></span></button>";
+                    }).join("") +
+                  "</div>" +
+                "</div>" +
+
+                (tool.requiresFile === false
+                  ? '<div class="lbl-merge-card">' +
+                      '<div class="lbl-closeup-head"><strong>Workspace Info</strong><div class="lbl-merge-head-right"><span>100% local</span></div></div>' +
+                      '<div class="cmp-priv-grid">' +
+                        '<div><span>Engine</span><b>' + esc(engineShort(tool)) + '</b></div>' +
+                        '<div><span>Uploads</span><b>Zero server uploads</b></div>' +
+                      "</div>" +
+                    "</div>"
+                  : '<div class="lbl-merge-card">' +
+                      '<div class="lbl-closeup-head">' +
+                        '<strong id="atk-right-q-title">Quick Start Samples</strong>' +
+                        '<div class="lbl-merge-head-right"><span id="atk-right-q-count">WAV clips</span></div>' +
+                      "</div>" +
+                      '<div id="atk-samples-box">' +
+                        '<div class="lbl-pack-grid">' +
+                          '<button type="button" class="lbl-pack-btn" data-atk-demo="melody"><strong>Warm Chord Loop</strong><small>2.4s Stereo WAV</small></button>' +
+                          '<button type="button" class="lbl-pack-btn" data-atk-demo="voice"><strong>Voice Cadence</strong><small>2.6s Speech + gaps</small></button>' +
+                          '<button type="button" class="lbl-pack-btn" data-atk-demo="beat"><strong>120 BPM Beat</strong><small>3.0s Drum pulse</small></button>' +
+                        "</div>" +
+                      "</div>" +
+                      '<div id="atk-queue-box" hidden><div class="cmp-queue-list" id="atk-queue-list"></div></div>' +
+                    "</div>") +
+              "</aside>" +
+            "</div>" +
+
+            '<div class="lbl-stage-foot">' +
+              '<div class="lbl-stage-tip"><strong>Live audio workbench</strong> — inspect waveform, adjust settings, and export clean audio locally.</div>' +
+              '<div class="lbl-stage-foot-right">' +
+                '<div class="studio-meta" id="atk-meta-foot">' + esc(tool.name) + " · Ready</div>" +
+              "</div>" +
+            "</div>" +
+          "</main>" +
+        "</div>" +
+
+        '<div class="wb-guide-drawer" id="cmp-guide-drawer" role="dialog" aria-label="' + esc(tool.name) + ' guide and FAQ" aria-hidden="true">' +
+          '<div class="lbl-guide-panel wb-guide-panel">' +
+            '<div class="lbl-guide-head"><strong>' + esc(tool.name) + ' — Guide &amp; FAQ</strong><button type="button" class="st-icon-btn" id="cmp-guide-close" aria-label="Close guide">✕</button></div>' +
+            '<div class="lbl-guide-body" id="atk-guide-body"></div>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+
+    const guideBody = document.getElementById("atk-guide-body");
+    if (guideBody) {
+      guideBody.innerHTML = tool.id === "audio-studio"
+        ? studioQuickAnswerHtml() + '<section class="seo-section itk-seo"><h2>What Audio Studio does</h2><p>Decodes your audio track, normalises loudness cleanly to your chosen LUFS target, adds a smooth fade-in, and exports crisp MP3 locally.</p></section>'
+        : (toolQuickAnswer(tool) + seoHtml(tool));
+    }
+
+    const atkRoot = app.querySelector(".atk-studio");
+    if (typeof window !== "undefined" && window.ProWorkbench) {
+      window.ProWorkbench.enhanceSelects(atkRoot);
+    }
+
+    const state = { tool: tool, files: [], urls: [], running: false, previewBuffer: null, playSource: null, playTimer: 0 };
+    active = state;
+
+    const dropEl = document.getElementById("atk-drop");
+    const heroDropEl = document.getElementById("atk-hero-drop");
+    const fileEl = document.getElementById("atk-file");
+    const filesEl = document.getElementById("atk-files");
+    const formEl = document.getElementById("atk-form");
+    const runEl = document.getElementById("atk-run");
+    const runSideEl = document.getElementById("atk-run-side");
+    const resetEl = document.getElementById("atk-reset");
+    const statusEl = document.getElementById("atk-status");
+    const barEl = document.getElementById("atk-bar-fill");
+    const resultsEl = document.getElementById("atk-results");
+    const waveEl = document.getElementById("atk-wave");
+    const playEl = document.getElementById("atk-play");
+    const stopEl = document.getElementById("atk-stop");
+    const timeEl = document.getElementById("atk-time");
+    const headEl = document.getElementById("atk-playhead");
+
+    function stopPlayback() {
+      if (state.playSource) { try { state.playSource.stop(); } catch (_) {} state.playSource = null; }
+      if (state.playTimer) { clearInterval(state.playTimer); state.playTimer = 0; }
+      if (headEl) headEl.style.left = "0%";
+      if (timeEl && state.previewBuffer) timeEl.textContent = "0:00.00 / " + formatTime(state.previewBuffer.duration);
+    }
+
+    function progress(pct, msg) {
+      const value = clamp(pct, 0, 100);
+      if (barEl) {
+        barEl.style.width = value + "%";
+        if (barEl.parentElement) barEl.parentElement.setAttribute("aria-valuenow", String(Math.round(value)));
+      }
+      if (statusEl && msg) statusEl.textContent = msg;
+    }
+
+    function renderStageResults(outputs, errors) {
+      if (!outputs.length && !errors.length) return;
+      const deck = document.getElementById("atk-wave-deck");
+      const emptyStage = document.getElementById("atk-empty-stage");
+      if (deck) deck.hidden = false;
+      if (emptyStage) emptyStage.hidden = true;
+      const cards = outputs.map(function (r) {
+        if (r.kind === "text") {
+          return '<article class="atk-wave-card atk-wave-card--out"><div class="atk-wave-head"><strong>' + esc(r.name) + '</strong><span class="atk-wave-meta">' + formatBytes(r.size) + ' · Report / Text</span></div>' +
+            '<textarea class="atk-text" readonly rows="6">' + esc(r.text) + "</textarea>" +
+            '<div class="atk-transport-bar"><div class="atk-transport-btns"><button class="btn secondary btn-sm" type="button" data-copy="' + esc(r.name) + '">Copy Text</button><a class="btn btn-sm" href="' + (r.url || "#") + '" download="' + esc(r.name) + '">Download File</a></div></div></article>';
+        }
+        if (r.kind === "image") {
+          return '<article class="atk-wave-card atk-wave-card--out"><div class="atk-wave-head"><strong>' + esc(r.name) + '</strong><span class="atk-wave-meta">' + formatBytes(r.size) + "</span></div>" +
+            '<a href="' + r.url + '" download="' + esc(r.name) + '"><img class="atk-img-stage" src="' + r.url + '" alt="' + esc(r.name) + '"></a>' +
+            '<div class="atk-transport-bar"><span class="lbl-note" style="margin:0">' + esc(r.note) + '</span><a class="btn btn-sm" href="' + r.url + '" download="' + esc(r.name) + '">Download Image</a></div></article>';
+        }
+        return '<article class="atk-wave-card atk-wave-card--out"><div class="atk-wave-head"><strong>' + esc(r.name) + '</strong><span class="atk-wave-meta">' + formatBytes(r.size) + " · Ready</span></div>" +
+          (r.kind === "audio" ? '<audio class="atk-out-audio" controls preload="metadata" src="' + r.url + '"></audio>' : "") +
+          '<div class="atk-transport-bar"><span class="lbl-note" style="margin:0">' + esc(r.note || "Export ready") + '</span><a class="btn btn-sm" href="' + r.url + '" download="' + esc(r.name) + '">Download Output</a></div></article>';
+      }).join("");
+      const errHtml = errors.length ? '<div class="itk-errors"><h3>Notice</h3><ul>' + errors.map(function (e) { return "<li><strong>" + esc(e.name) + ":</strong> " + esc(e.message) + "</li>"; }).join("") + "</ul></div>" : "";
+      if (resultsEl) resultsEl.innerHTML = cards + errHtml;
+
+      const first = outputs[0];
+      const os = document.getElementById("atk-out-size");
+      const sp = document.getElementById("atk-sum-pill");
+      const bar = document.getElementById("atk-savings-bar");
+      if (first && os) os.textContent = formatBytes(first.size);
+      if (first && sp) sp.textContent = outputs.length > 1 ? outputs.length + " Files Ready" : "Done ✓";
+      if (first && bar && state.files[0]) bar.style.width = clamp(Math.round((first.size / Math.max(1, state.files[0].size)) * 100), 8, 100) + "%";
+      else if (first && bar) bar.style.width = "100%";
+    }
+
+    function renderFileQueue() {
+      const has = state.files.length > 0;
+      const badge = document.getElementById("atk-files-badge");
+      if (badge) { badge.textContent = String(state.files.length || ""); badge.hidden = !has; }
+      const sBox = document.getElementById("atk-samples-box");
+      const qBox = document.getElementById("atk-queue-box");
+      const qList = document.getElementById("atk-queue-list");
+      const qTitle = document.getElementById("atk-right-q-title");
+      const qCount = document.getElementById("atk-right-q-count");
+      if (sBox) sBox.hidden = has;
+      if (qBox) qBox.hidden = !has;
+      if (qTitle) qTitle.textContent = has ? "Loaded Audio Files" : "Quick Start Samples";
+      if (qCount) qCount.textContent = has ? (state.files.length + " track" + (state.files.length === 1 ? "" : "s")) : (tool.requiresFile === false ? "1-click demo" : "WAV clips");
+
+      if (filesEl) {
+        filesEl.innerHTML = has
+          ? state.files.map(function (f, i) { return '<div class="itk-file"><span class="itk-file-name">' + esc(f.name) + "</span><span>" + formatBytes(f.size) + '</span><button type="button" class="itk-remove" data-remove="' + i + '" aria-label="Remove ' + esc(f.name) + '">&times;</button></div>'; }).join("")
+          : '<p class="lbl-data-empty">No audio loaded yet.</p>';
+        filesEl.querySelectorAll("[data-remove]").forEach(function (b) {
+          b.addEventListener("click", function () { state.files.splice(Number(b.dataset.remove), 1); renderFileQueue(); loadInputWave(); });
+        });
+      }
+      if (qList && has) {
+        qList.innerHTML = state.files.slice(0, 6).map(function (f, i) {
+          return '<div class="lbl-qrow' + (i === 0 ? " active" : "") + '"><span class="lbl-qnum">' + (i + 1) + '</span><span class="lbl-qtext"><strong>' + esc(f.name) + "</strong><small>" + formatBytes(f.size) + "</small></span></div>";
+        }).join("");
+      }
+    }
+
+    function loadInputWave() {
+      stopPlayback();
+      const empty = document.getElementById("atk-empty-stage");
+      const deck = document.getElementById("atk-wave-deck");
+      const inCard = document.getElementById("atk-input-card");
+      if (isLiveAudio) return;
+      if (!state.files.length) {
+        state.previewBuffer = null;
+        if (empty && tool.requiresFile !== false) empty.hidden = false;
+        if (deck && tool.requiresFile !== false) deck.hidden = true;
+        if (inCard) inCard.hidden = true;
+        const orig = document.getElementById("atk-orig-size"); if (orig) orig.textContent = tool.requiresFile === false ? "Built-in" : "—";
+        const durT = document.getElementById("atk-dur-text"); if (durT) durT.textContent = "Duration: —";
+        return;
+      }
+      if (empty) empty.hidden = true;
+      if (deck) deck.hidden = false;
+      if (inCard) inCard.hidden = false;
+      const f = state.files[0];
+      const trName = document.getElementById("atk-track-name"); if (trName) trName.textContent = f.name;
+      const orig = document.getElementById("atk-orig-size"); if (orig) orig.textContent = formatBytes(f.size);
+      const pill = document.getElementById("atk-sum-pill"); if (pill) pill.textContent = "Loaded ✓";
+      decodeAudio(f).then(function (buffer) {
+        state.previewBuffer = buffer;
+        drawWave(waveEl, buffer);
+        const specs = document.getElementById("atk-track-specs");
+        if (specs) specs.textContent = formatTime(buffer.duration) + " · " + Math.round(buffer.sampleRate / 100) / 10 + " kHz · " + (buffer.numberOfChannels > 1 ? "Stereo" : "Mono");
+        const durT = document.getElementById("atk-dur-text");
+        if (durT) durT.textContent = "Duration: " + formatTime(buffer.duration);
+        if (timeEl) timeEl.textContent = "0:00.00 / " + formatTime(buffer.duration);
+        const foot = document.getElementById("atk-meta-foot");
+        if (foot) foot.textContent = f.name + " · " + formatTime(buffer.duration);
+      }).catch(function () {
+        const specs = document.getElementById("atk-track-specs");
+        if (specs) specs.textContent = formatBytes(f.size);
+      });
+    }
+
+    function addFiles(list) {
+      const max = Math.max(1, tool.maxFiles || 1);
+      const incoming = Array.from(list || []);
+      if (!incoming.length) return;
+      state.files = max === 1 ? [incoming[0]] : state.files.concat(incoming).slice(0, max);
+      renderFileQueue();
+      loadInputWave();
+      progress(15, "Loaded " + state.files[0].name);
+    }
+
+    async function loadDemoAudio(kind) {
+      if (tool.handler === "rssValidate") {
+        const feedTa = formEl && formEl.querySelector('[data-opt="feed"]');
+        if (feedTa) {
+          feedTa.value = '<rss version="2.0"><channel><title>Progeni Demo Podcast</title><item><title>Episode 1: Browser Audio</title><enclosure url="https://bench.progeni.live/demo.mp3" length="412000" type="audio/mpeg"/></item></channel></rss>';
+          run();
+        }
+        return;
+      }
+      if (tool.handler === "base64ToAudio") {
+        const smp = makeDemoAudioWav(kind || "melody");
+        const ab = new Uint8Array(await smp.blob.arrayBuffer());
+        let bin = ""; for (let i = 0; i < ab.length; i += 8192) bin += String.fromCharCode.apply(null, ab.subarray(i, i + 8192));
+        const ta = formEl && formEl.querySelector('[data-opt="data"]');
+        if (ta) { ta.value = "data:audio/wav;base64," + btoa(bin); run(); }
+        return;
+      }
+      if (tool.requiresFile === false && !isRecorder && !isMicCheck && !isMetronome) {
+        run();
+        return;
+      }
+      const smp = makeDemoAudioWav(kind || "melody");
+      const files = [new File([smp.blob], smp.name, { type: "audio/wav" })];
+      if (multi) {
+        const smp2 = makeDemoAudioWav(kind === "voice" ? "beat" : "voice");
+        files.push(new File([smp2.blob], smp2.name, { type: "audio/wav" }));
+      }
+      addFiles(files);
+    }
+
+    applyVisibility(formEl);
+    if (formEl) {
+      formEl.addEventListener("change", function () { applyVisibility(formEl); });
+      formEl.addEventListener("input", function (e) {
+        const out = e.target.getAttribute && e.target.getAttribute("aria-describedby");
+        if (out) { const o = document.getElementById(out); if (o) o.textContent = e.target.value; }
+        if (e.target.type === "color") {
+          const hx = e.target.parentElement && e.target.parentElement.querySelector(".lbl-color-hex");
+          if (hx) hx.textContent = String(e.target.value || "#FFFFFF").toUpperCase();
+        }
+      });
+    }
+
+    const triggerPick = function () { if (fileEl) fileEl.click(); };
+    [dropEl, heroDropEl].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener("click", triggerPick);
+      el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); triggerPick(); } });
+      ["dragover", "dragenter"].forEach(function (ev) { el.addEventListener(ev, function (e) { e.preventDefault(); el.classList.add("drag"); }); });
+      ["dragleave", "drop"].forEach(function (ev) { el.addEventListener(ev, function (e) { e.preventDefault(); el.classList.remove("drag"); }); });
+      el.addEventListener("drop", function (e) { if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+    });
+    if (fileEl) fileEl.addEventListener("change", function () { addFiles(fileEl.files); fileEl.value = ""; });
+    const impBtn = document.getElementById("atk-import-btn"); if (impBtn) impBtn.addEventListener("click", triggerPick);
+    const addMoreBtn = document.getElementById("atk-add-more"); if (addMoreBtn) addMoreBtn.addEventListener("click", triggerPick);
+    const smpTopBtn = document.getElementById("atk-sample-top"); if (smpTopBtn) smpTopBtn.addEventListener("click", function () { loadDemoAudio("melody"); });
+
+    atkRoot.querySelectorAll("[data-atk-tab]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const tab = b.dataset.atkTab;
+        atkRoot.querySelectorAll("[data-atk-tab]").forEach(function (t) { const on = t === b; t.classList.toggle("active", on); t.setAttribute("aria-selected", String(on)); });
+        atkRoot.querySelectorAll("[data-atk-panel]").forEach(function (p) { p.hidden = p.dataset.atkPanel !== tab; });
+      });
+    });
+
+    atkRoot.querySelectorAll("[data-atk-demo]").forEach(function (b) {
+      b.addEventListener("click", function () { loadDemoAudio(b.dataset.atkDemo); });
+    });
+
+    atkRoot.querySelectorAll("[data-atk-preset]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const p = presets.find(function (x) { return x.id === b.dataset.atkPreset; });
+        if (!p || !p.values || !formEl) return;
+        Object.entries(p.values).forEach(function (entry) {
+          const el = formEl.querySelector('[data-opt="' + entry[0] + '"]');
+          if (!el) return;
+          if (el.type === "checkbox") el.checked = Boolean(entry[1]);
+          else el.value = String(entry[1]);
+          if (el.tagName === "SELECT") el.dispatchEvent(new Event("st-sync"));
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        applyVisibility(formEl);
+        atkRoot.querySelectorAll("[data-atk-preset]").forEach(function (c) { c.classList.toggle("active", c.dataset.atkPreset === p.id); });
+      });
+    });
+
+    atkRoot.querySelectorAll("[data-atk-view]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        atkRoot.querySelectorAll("[data-atk-view]").forEach(function (v) { v.classList.toggle("active", v === b); v.setAttribute("aria-pressed", String(v === b)); });
+        const inCard = document.getElementById("atk-input-card");
+        if (inCard && state.files.length) inCard.hidden = b.dataset.atkView === "results";
+      });
+    });
+
+    const guideDrawer = document.getElementById("cmp-guide-drawer"), guideBtn = document.getElementById("atk-guide-btn"), guideClose = document.getElementById("cmp-guide-close");
+    if (guideDrawer && guideBtn) {
+      const setG = function (open) { guideDrawer.classList.toggle("is-open", open); guideDrawer.setAttribute("aria-hidden", String(!open)); guideBtn.setAttribute("aria-expanded", String(open)); };
+      guideBtn.addEventListener("click", function () { setG(!guideDrawer.classList.contains("is-open")); });
+      if (guideClose) guideClose.addEventListener("click", function () { setG(false); });
+      guideDrawer.addEventListener("click", function (e) { if (e.target === guideDrawer) setG(false); });
+    }
+
+    if (playEl) playEl.addEventListener("click", function () {
+      if (!state.previewBuffer) return;
+      const ac = audioContext();
+      if (ac.state === "suspended" && ac.resume) ac.resume();
+      stopPlayback();
+      const src = ac.createBufferSource();
+      src.buffer = state.previewBuffer;
+      src.connect(ac.destination);
+      src.onended = stopPlayback;
+      src.start();
+      state.playSource = src;
+      const t0 = ac.currentTime, dur = Math.max(0.01, state.previewBuffer.duration);
+      state.playTimer = setInterval(function () {
+        const elap = Math.min(dur, ac.currentTime - t0);
+        if (timeEl) timeEl.textContent = formatTime(elap) + " / " + formatTime(dur);
+        if (headEl) headEl.style.left = clamp((elap / dur) * 100, 0, 100) + "%";
+      }, 45);
+    });
+    if (stopEl) stopEl.addEventListener("click", stopPlayback);
+
+    if (resultsEl) resultsEl.addEventListener("click", function (e) {
+      const btn = e.target.closest && e.target.closest("[data-copy]");
+      if (btn) {
+        const ta = btn.closest(".atk-wave-card") && btn.closest(".atk-wave-card").querySelector("textarea");
+        if (ta && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(function () { btn.textContent = "Copied!"; setTimeout(function () { btn.textContent = "Copy Text"; }, 1200); });
+      }
+    });
+
+    async function run() {
+      if (state.running) return;
+      if (tool.requiresFile !== false && !state.files.length) { progress(0, "Add an audio file or click Try sample first."); return; }
+      const processor = PROCESSORS[tool.handler];
+      if (!processor) { progress(0, "This tool has no processor."); return; }
+      state.running = true;
+      if (runEl) runEl.disabled = true;
+      if (runSideEl) runSideEl.disabled = true;
+      revokeAll(state.urls);
+      if (resultsEl) resultsEl.innerHTML = '<div class="atk-wave-card"><div class="atk-wave-head"><strong>Working…</strong><span class="atk-wave-meta">Local processing</span></div><p class="lbl-note" style="margin:0">Decoding and processing audio inside your browser.</p></div>';
+      const values = readValues(formEl);
+      try {
+        const res = await processor({ files: state.files, values: values, tool: tool, onProgress: progress, canvas: document.createElement("canvas") });
+        const outputs = (res.outputs || []).map(function (o) {
+          if (o.kind !== "text" && o.blob) { const u = URL.createObjectURL(o.blob); state.urls.push(u); o.url = u; }
+          return o;
+        });
+        renderStageResults(outputs, res.errors || []);
+        progress(100, "Done · " + outputs.length + " ready" + ((res.errors || []).length ? " (" + res.errors.length + " notice)" : ""));
+      } catch (err) {
+        renderStageResults([], [{ name: tool.name, message: err && err.message ? err.message : String(err) }]);
+        progress(0, "Notice: " + (err && err.message ? err.message : String(err)));
+      } finally {
+        if (runEl) runEl.disabled = false;
+        if (runSideEl) runSideEl.disabled = false;
+        state.running = false;
+      }
+    }
+
+    if (runEl) runEl.addEventListener("click", run);
+    if (runSideEl) runSideEl.addEventListener("click", run);
+    if (resetEl) resetEl.addEventListener("click", function () {
+      stopPlayback();
+      state.files = []; renderFileQueue(); revokeAll(state.urls);
+      if (resultsEl) resultsEl.innerHTML = "";
+      loadInputWave();
+      progress(0, "Ready · Zero uploads");
+    });
+    if (formEl && runEl) formEl.addEventListener("submit", function (e) { e.preventDefault(); run(); });
+
+    if (isRecorder) mountRecorder(state, tool, progress, function (outputs, errs) { renderStageResults(outputs, errs || []); });
+    if (isMicCheck) mountMicCheck(state, progress);
+    if (isMetronome) mountMetronome(state, progress);
+
+    const prevClean = state.cleanup;
+    state.cleanup = function () {
+      stopPlayback();
+      if (prevClean) prevClean();
+    };
+  }
+
   function mountTool(id) {
     if (typeof document === "undefined") return;
     const config = cfg();
@@ -2125,225 +2907,11 @@
         '<p><a class="btn" href="/audio/">Browse working audio tools</a></p></section>' + seoHtml(tool);
       return;
     }
-
-    const optionList = tool.options || [];
-    const options = optionList.length ? optionList.map(optionHtml).join("") : '<p class="itk-muted">This tool has no settings. Add a file and run it.</p>';
-    const multi = (tool.maxFiles || 1) > 1;
-    const drop = tool.requiresFile === false
-      ? ""
-      : '<div id="atk-drop" class="drop" role="button" tabindex="0"><strong>Drop ' + (multi ? "audio files" : "an audio file") + ' here</strong><span>or click to browse. Files stay on this device.</span><input id="atk-file" type="file" accept="' + AUDIO_ACCEPT + '" ' + (multi ? "multiple" : "") + " hidden></div>";
-
-    const limitation = tool.status === "experimental"
-      ? '<div class="itk-status warn"><strong>Experimental</strong><span>' + esc(tool.limitations || tool.reason || "This workflow is still under evaluation.") + "</span></div>" : "";
-
-    const isRecorder = tool.handler === "record";
-    const isMicCheck = tool.handler === "micCheck";
-    const isMetronome = tool.handler === "metronome";
-    const isLiveAudio = isRecorder || isMicCheck || isMetronome;
-
-    const recorderPanel = isRecorder
-      ? '<div class="atk-recorder" id="atk-recorder">' +
-          '<p class="itk-muted">Your browser will ask for microphone permission when you press Start. The take is processed in this tab and is never uploaded or stored.</p>' +
-          '<div class="itk-actions"><button class="btn btn-lg" type="button" id="atk-rec">Start recording</button><button class="btn secondary" type="button" id="atk-rec-stop" hidden>Stop</button></div>' +
-          '<div class="atk-meter" aria-hidden="true"><span id="atk-meter-fill"></span></div>' +
-          '<div class="atk-timer" id="atk-timer">0:00.0</div>' +
-        "</div>"
-      : "";
-    const micPanel = isMicCheck
-      ? '<div class="atk-recorder" id="atk-mic">' +
-          '<p class="itk-muted">Press Start test and allow microphone access. This page only reads your live input level - no recording is made, saved or uploaded.</p>' +
-          '<div class="itk-actions"><button class="btn btn-lg" type="button" id="atk-mic-start">Start test</button><button class="btn secondary" type="button" id="atk-mic-stop" hidden>Stop test</button></div>' +
-          '<div class="atk-meter" aria-hidden="true"><span id="atk-meter-fill"></span></div>' +
-          '<div class="atk-timer" id="atk-timer">Not started</div>' +
-        "</div>"
-      : "";
-    const metroPanel = isMetronome
-      ? '<div class="atk-recorder" id="atk-metro-panel">' +
-          '<p class="itk-muted">The click track is synthesised in your browser. Start it, then change the tempo or beats per bar - the next beat picks up the new settings.</p>' +
-          '<div class="atk-actions-row"><div class="itk-actions"><button class="btn btn-lg" type="button" id="atk-metro">Start metronome</button><button class="btn secondary" type="button" id="atk-metro-stop" hidden>Stop</button></div>' +
-          '<div class="atk-beat" id="atk-beat" aria-live="polite">Ready</div></div>' +
-        "</div>"
-      : "";
-
-    const emptyResults = isMicCheck
-      ? '<div class="itk-empty"><strong>No recording is made</strong><span>The meter reads live input only. Stopping releases the microphone immediately.</span></div>'
-      : isMetronome
-        ? '<div class="itk-empty"><strong>Live click track</strong><span>Audio is synthesised in real time. Nothing is downloaded or stored.</span></div>'
-        : '<div class="itk-empty"><strong>No results yet</strong><span>Bench creates real output only.</span></div>';
-
-    const addSection = tool.requiresFile === false
-      ? (isRecorder ? "" : "")
-      : '<h2><span class="step-no">1</span>Add ' + (multi ? "files" : "a file") + "</h2>" + drop + '<div id="atk-files" class="itk-files" aria-live="polite"></div>';
-
-    app.innerHTML =
-      '<section class="tool-head itk-head tool-head--compact">' +
-        '<div class="tool-head-top">' +
-          '<span class="eyebrow">Bench Audio Toolkit' + (tool.status === "implemented" ? "" : " · " + statusBadge(tool.status)) + "</span>" +
-          '<div class="itk-meta">' + (tool.inputs || []).slice(0, 5).map(function (f) { return '<span class="itk-chip">' + esc(f) + "</span>"; }).join("") +
-            '<span class="itk-chip">' + (tool.engine === "ffmpeg" ? "FFmpeg engine" : tool.engine === "media-recorder" ? "Microphone" : "Web Audio") + "</span>" +
-            '<span class="itk-chip">' + formatBytes(LIMITS.maxFileBytes) + " / file</span></div>" +
-        "</div>" +
-        "<h1><span class=\"tool-head-icon\" data-icon=\"" + esc(iconName(tool)) + "\" aria-hidden=\"true\">" + iconSvg(tool) + "</span>" + esc(tool.name) + "</h1>" +
-        "<p>" + esc(tool.summary) + " <strong>Nothing is uploaded.</strong></p>" +
-      "</section>" +
-      limitation +
-      '<section class="itk" id="atk">' +
-        '<div class="itk-grid">' +
-          '<div class="itk-panel itk-controls">' +
-            addSection +
-            recorderPanel +
-            micPanel +
-            metroPanel +
-            (optionList.length || tool.requiresFile !== false ? '<h2><span class="step-no">' + (tool.requiresFile === false ? "1" : "2") + '</span>Settings</h2>' : "") +
-            '<form id="atk-form" class="itk-options" novalidate>' + options + "</form>" +
-            (isLiveAudio ? "" : '<div class="itk-actions"><button class="btn btn-lg" id="atk-run" type="button">' + esc(tool.action || "Process") + '</button><button class="btn secondary" id="atk-reset" type="button">Reset</button></div>') +
-            '<div class="itk-progress" id="atk-progress" aria-live="polite"><div class="itk-bar" role="progressbar" aria-label="Processing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="atk-bar-fill"></span></div><p id="atk-status">Ready. Processing happens locally in this tab.</p></div>' +
-          "</div>" +
-          '<div class="itk-panel itk-output">' +
-            '<h2><span class="step-no">' + (isLiveAudio && !isRecorder ? "2" : (tool.requiresFile === false ? "2" : "3")) + '</span>' + (isLiveAudio && !isRecorder ? "Notes" : "Results") + "</h2>" +
-            previewHtml() +
-            '<div id="atk-results" class="itk-results" aria-live="polite">' + emptyResults + "</div>" +
-          "</div>" +
-        "</div>" +
-      "</section>" + toolQuickAnswer(tool) + seoHtml(tool);
-
-    const state = { tool: tool, files: [], urls: [], running: false };
-    active = state;
-    const dropEl = document.getElementById("atk-drop");
-    const fileEl = document.getElementById("atk-file");
-    const filesEl = document.getElementById("atk-files");
-    const formEl = document.getElementById("atk-form");
-    const runEl = document.getElementById("atk-run");
-    const resetEl = document.getElementById("atk-reset");
-    const statusEl = document.getElementById("atk-status");
-    const barEl = document.getElementById("atk-bar-fill");
-    const resultsEl = document.getElementById("atk-results");
-    const previewEl = document.getElementById("atk-preview");
-    const waveEl = document.getElementById("atk-wave");
-    const playEl = document.getElementById("atk-play");
-    const stopEl = document.getElementById("atk-stop");
-    const timeEl = document.getElementById("atk-time");
-
-    function progress(pct, msg) {
-      const value = clamp(pct, 0, 100);
-      if (barEl) {
-        barEl.style.width = value + "%";
-        if (barEl.parentElement) barEl.parentElement.setAttribute("aria-valuenow", String(Math.round(value)));
-      }
-      if (statusEl && msg) statusEl.textContent = msg;
-    }
-    applyVisibility(formEl);
-    if (formEl) formEl.addEventListener("change", function () { applyVisibility(formEl); });
-    if (formEl) formEl.addEventListener("input", function (e) {
-      const out = e.target.getAttribute && e.target.getAttribute("aria-describedby");
-      if (out) { const o = document.getElementById(out); if (o) o.textContent = e.target.value; }
-    });
-
-    function renderFiles() {
-      if (!filesEl) return;
-      filesEl.innerHTML = state.files.map(function (f, i) {
-        return '<div class="itk-file"><span class="itk-file-name" title="' + esc(f.name) + '">' + esc(f.name) + "</span><span>" + formatBytes(f.size) + '</span><button type="button" class="itk-remove" data-remove="' + i + '" aria-label="Remove ' + esc(f.name) + '">&times;</button></div>';
-      }).join("");
-      filesEl.querySelectorAll("[data-remove]").forEach(function (b) {
-        b.addEventListener("click", function () { state.files.splice(Number(b.dataset.remove), 1); renderFiles(); });
-      });
-    }
-    function addFiles(list) {
-      const max = Math.max(1, tool.maxFiles || 1);
-      const incoming = Array.from(list || []);
-      if (!incoming.length) return;
-      if (max === 1) state.files = [incoming[0]];
-      else state.files = state.files.concat(incoming).slice(0, max);
-      renderFiles();
-      loadPreview();
-    }
-    function loadPreview() {
-      if (!fileEl && !state.files.length) return;
-      if (!state.files.length || !previewEl) return;
-      decodeAudio(state.files[0]).then(function (buffer) {
-        previewEl.hidden = false;
-        drawWave(waveEl, buffer);
-        state.previewBuffer = buffer;
-        state.waveUrl = URL.createObjectURL(state.files[0]);
-      }).catch(function () { previewEl.hidden = true; });
-    }
-    if (fileEl) fileEl.addEventListener("change", function () { addFiles(fileEl.files); fileEl.value = ""; });
-    if (dropEl) {
-      dropEl.addEventListener("click", function () { if (fileEl) fileEl.click(); });
-      dropEl.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (fileEl) fileEl.click(); } });
-      ["dragover", "dragenter"].forEach(function (ev) { dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add("over"); }); });
-      ["dragleave", "drop"].forEach(function (ev) { dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove("over"); }); });
-      dropEl.addEventListener("drop", function (e) { if (e.dataTransfer) addFiles(e.dataTransfer.files); });
-    }
-
-    // Transport
-    let playSource = null;
-    if (playEl) playEl.addEventListener("click", function () {
-      if (!state.previewBuffer) return;
-      const ac = audioContext();
-      if (playSource) { try { playSource.stop(); } catch (_) {} }
-      playSource = ac.createBufferSource();
-      playSource.buffer = state.previewBuffer;
-      playSource.connect(ac.destination);
-      playSource.onended = function () { if (timeEl) timeEl.textContent = formatTime(state.previewBuffer.duration); };
-      playSource.start();
-      const t0 = ac.currentTime;
-      state.playTimer = setInterval(function () { if (timeEl) timeEl.textContent = formatTime(Math.min(state.previewBuffer.duration, ac.currentTime - t0)); }, 100);
-    });
-    if (stopEl) stopEl.addEventListener("click", function () {
-      if (playSource) { try { playSource.stop(); } catch (_) {} }
-      if (state.playTimer) clearInterval(state.playTimer);
-    });
-
-    // Copy buttons for text outputs (delegated)
-    if (resultsEl) resultsEl.addEventListener("click", function (e) {
-      const btn = e.target.closest && e.target.closest("[data-copy]");
-      if (btn) {
-        const ta = btn.parentElement.querySelector("textarea");
-        if (ta && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1200); });
-      }
-    });
-
-    async function run() {
-      if (state.running) return;
-      if (tool.requiresFile !== false && !state.files.length) { progress(0, "Add at least one file first."); return; }
-      const processor = PROCESSORS[tool.handler];
-      if (!processor) { progress(0, "This tool has no processor in this build."); return; }
-      state.running = true; runEl.disabled = true;
-      revokeAll(state.urls);
-      resultsEl.innerHTML = '<div class="itk-empty"><strong>Working…</strong><span>Processing locally.</span></div>';
-      const values = readValues(formEl);
-      try {
-        const res = await processor({ files: state.files, values: values, tool: tool, onProgress: progress, canvas: document.createElement("canvas") });
-        const outputs = (res.outputs || []).map(function (o) {
-          if (o.kind !== "text" && o.blob) { const u = URL.createObjectURL(o.blob); state.urls.push(u); o.url = u; }
-          return o;
-        });
-        renderResults(resultsEl, outputs, res.errors || [], state.urls);
-        progress(100, "Done. " + outputs.length + " output" + (outputs.length === 1 ? "" : "s") + ((res.errors || []).length ? ", " + res.errors.length + " error(s)" : "") + ".");
-      } catch (err) {
-        renderResults(resultsEl, [], [{ name: tool.name, message: err && err.message ? err.message : String(err) }], state.urls);
-        progress(0, "Failed: " + (err && err.message ? err.message : String(err)));
-      } finally {
-        runEl.disabled = false; state.running = false;
-      }
-    }
-    if (runEl) runEl.addEventListener("click", run);
-    if (resetEl) resetEl.addEventListener("click", function () {
-      state.files = []; renderFiles(); revokeAll(state.urls);
-      if (previewEl) previewEl.hidden = true;
-      resultsEl.innerHTML = '<div class="itk-empty"><strong>No results yet</strong><span>Bench creates real output only.</span></div>';
-      progress(0, "Ready. Processing happens locally in this tab.");
-    });
-    if (formEl && runEl) formEl.addEventListener("submit", function (e) { e.preventDefault(); run(); });
-
-    if (isRecorder) mountRecorder(state, tool, progress, resultsEl);
-    if (isMicCheck) mountMicCheck(state, progress);
-    if (isMetronome) mountMetronome(state, progress);
+    return mountAudioStudioPro(tool, app);
   }
 
   /* --- Microphone recorder + live meter wiring. */
-  function mountRecorder(state, tool, progress, resultsEl) {
+  function mountRecorder(state, tool, progress, onDone) {
     const recBtn = document.getElementById("atk-rec");
     const stopBtn = document.getElementById("atk-rec-stop");
     const meter = document.getElementById("atk-meter-fill");
@@ -2356,12 +2924,12 @@
       return;
     }
 
-    let stream = null, recorder = null, chunks = [], startedAt = 0, tick = null, rafStream = null, analyser = null, sourceNode = null;
+    let stream = null, recorder = null, chunks = [], startedAt = 0, tick = null, analyser = null, sourceNode = null;
     function stopTracks() {
       if (stream) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
       stream = null;
       if (tick) { clearInterval(tick); tick = null; }
-      if (analyser) { analyser = null; }
+      analyser = null;
       if (sourceNode) { try { sourceNode.disconnect(); } catch (_) {} sourceNode = null; }
       if (meter) meter.style.width = "0%";
     }
@@ -2393,40 +2961,31 @@
         recorder.onstop = async function () {
           stopTracks();
           const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-          state.recordingBlob = blob;
           const takeName = "recording-" + new Date().toISOString().replace(/[:.]/g, "-") + (blob.type.indexOf("wav") >= 0 ? ".wav" : ".webm");
           const file = new File([blob], takeName, { type: blob.type });
           state.files = [file];
-          if (tool.handler === "record") {
-            // allow export / trim via the normal pipeline
-            const v = readValues(document.getElementById("atk-form"));
-            const out = [];
-            if (v.format === "wav" || !v.format) {
-              // MediaRecorder produces WebM/Opus in most browsers. Never rename
-              // those bytes ".wav" - decode the take and write a real PCM WAV.
-              try {
-                const buffer = await decodeAudio(file);
-                const wavBlob = encodeWav(bufferToChannels(buffer), buffer.sampleRate, { bits: 16 });
-                out.push({ name: takeName.replace(/\.[a-z0-9]+$/i, ".wav"), blob: wavBlob, size: wavBlob.size, kind: "audio", note: "Recorded take, " + formatBytes(wavBlob.size) });
-              } catch (e) {
-                out.push({ name: takeName, blob: blob, size: blob.size, kind: "audio", note: "Recorded (" + (blob.type || "audio") + "); WAV conversion failed: " + e.message });
-              }
-            } else {
-              try {
-                const wav = await fileToWavBytes(file);
-                const ext = extForFormat(v.format);
-                const on = "out." + ext;
-                const args = ["-hide_banner", "-y", "-i", "in.wav"].concat(ffmpegCodecArgs(v.format, "192")).concat([on]);
-                const bytes = await ffRun(null, "in.wav", wav.bytes, args, on);
-                out.push({ name: takeName.replace(/\.[a-z0-9]+$/i, "." + ext), blob: new Blob([bytes], { type: mimeForFormat(v.format) }), size: bytes.length, kind: "audio", note: "Recorded take, " + formatBytes(bytes.length) });
-              } catch (e) { out.push({ name: takeName, blob: blob, size: blob.size, kind: "audio", note: "Recorded (conversion failed: " + e.message + ")" }); }
+          const v = readValues(document.getElementById("atk-form"));
+          const out = [];
+          if (v.format === "wav" || !v.format) {
+            try {
+              const buffer = await decodeAudio(file);
+              const wavBlob = encodeWav(bufferToChannels(buffer), buffer.sampleRate, { bits: 16 });
+              out.push({ name: takeName.replace(/\.[a-z0-9]+$/i, ".wav"), blob: wavBlob, size: wavBlob.size, kind: "audio", note: "Recorded take, " + formatBytes(wavBlob.size) });
+            } catch (e) {
+              out.push({ name: takeName, blob: blob, size: blob.size, kind: "audio", note: "Recorded take (" + (blob.type || "audio") + ")" });
             }
-            const urls = out.map(function (o) { const u = URL.createObjectURL(o.blob); o.url = u; state.urls.push(u); return o; });
-            renderResults(resultsEl, urls, [], state.urls);
-            progress(100, "Recorded " + timer.textContent + ".");
           } else {
-            progress(100, "Recording captured. Review the level; the meter confirmed your microphone works.");
+            try {
+              const wav = await fileToWavBytes(file);
+              const ext = extForFormat(v.format);
+              const bytes = await ffRun(null, "in.wav", wav.bytes, ["-hide_banner", "-y", "-i", "in.wav"].concat(ffmpegCodecArgs(v.format, "192")).concat(["out." + ext]), "out." + ext);
+              out.push({ name: takeName.replace(/\.[a-z0-9]+$/i, "." + ext), blob: new Blob([bytes], { type: mimeForFormat(v.format) }), size: bytes.length, kind: "audio", note: "Recorded take, " + formatBytes(bytes.length) });
+            } catch (e) { out.push({ name: takeName, blob: blob, size: blob.size, kind: "audio", note: "Recorded take" }); }
           }
+          const urls = out.map(function (o) { const u = URL.createObjectURL(o.blob); o.url = u; state.urls.push(u); return o; });
+          const liveCard = document.getElementById("atk-recorder"); if (liveCard) liveCard.hidden = true;
+          onDone(urls, []);
+          progress(100, "Recorded " + (timer ? timer.textContent : "take") + ".");
         };
         startedAt = Date.now();
         recorder.start();
@@ -2434,7 +2993,7 @@
         progress(20, "Recording…");
       } catch (err) {
         stopTracks();
-        progress(0, "Microphone error: " + (err && err.message ? err.message : String(err)) + ". Check your browser's permission settings.");
+        progress(0, "Microphone error: " + (err && err.message ? err.message : String(err)) + ". Check browser permissions.");
       }
     });
 
@@ -2478,20 +3037,17 @@
         tick = setInterval(function () {
           analyser.getByteTimeDomainData(data);
           let level = 0;
-          for (let i = 0; i < data.length; i++) {
-            const v = Math.abs(data[i] - 128) / 128;
-            if (v > level) level = v;
-          }
+          for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i] - 128) / 128; if (v > level) level = v; }
           if (level > peak) peak = level;
           if (meter) meter.style.width = Math.round(level * 100) + "%";
           if (timer) timer.textContent = ((Date.now() - startedAt) / 1000).toFixed(1) + "s";
         }, 80);
         startBtn.hidden = true;
         if (stopBtn) stopBtn.hidden = false;
-        progress(20, "Listening. Speak or tap the microphone and watch the meter.");
+        progress(20, "Listening. Speak into your microphone.");
       } catch (err) {
         release();
-        progress(0, "Microphone error: " + (err && err.message ? err.message : String(err)) + ". Check your browser's permission settings.");
+        progress(0, "Microphone error: " + (err && err.message ? err.message : String(err)) + ". Check browser permissions.");
       }
     });
 
@@ -2500,17 +3056,18 @@
       release();
       startBtn.hidden = false;
       stopBtn.hidden = true;
-      if (timer) timer.textContent = "Stopped after " + elapsed + "s";
-      if (peak > 0.02) progress(100, "Microphone works. Peak input was " + Math.round(peak * 100) + "% of full scale.");
-      else progress(0, "No input detected. Check that the right microphone is selected and not muted.");
+      if (timer) timer.textContent = peak > 0.02 ? ("Peak: " + Math.round(peak * 100) + "% (" + elapsed + "s)") : "No signal";
+      if (peak > 0.02) progress(100, "Microphone works! Peak input was " + Math.round(peak * 100) + "%.");
+      else progress(0, "No input detected. Check microphone selection or mute switch.");
     });
   }
 
-  /* --- Live metronome: Web Audio lookahead scheduler (no file output). */
+  /* --- Live metronome: Web Audio lookahead scheduler + beat dots. */
   function mountMetronome(state, progress) {
     const startBtn = document.getElementById("atk-metro");
     const stopBtn = document.getElementById("atk-metro-stop");
     const beatEl = document.getElementById("atk-beat");
+    const dotsWrap = document.getElementById("atk-beat-dots");
     if (!startBtn) return;
 
     let timer = null, running = false, nextNote = 0, beatIndex = 0;
@@ -2530,6 +3087,14 @@
       osc.stop(time + 0.07);
     }
 
+    function renderDots(beats, activeBeat) {
+      if (!dotsWrap) return;
+      if (dotsWrap.children.length !== beats) {
+        dotsWrap.innerHTML = Array.from({ length: beats }, function () { return '<span class="atk-beat-dot"></span>'; }).join("");
+      }
+      Array.from(dotsWrap.children).forEach(function (d, idx) { d.classList.toggle("active", idx === activeBeat); });
+    }
+
     function schedule() {
       const ac = audioContext();
       const v = readValues(document.getElementById("atk-form"));
@@ -2542,7 +3107,8 @@
         const shown = (beatIndex % beats) + 1;
         const delay = Math.max(0, (nextNote - ac.currentTime) * 1000);
         setTimeout(function () {
-          if (running && beatEl) beatEl.textContent = "Beat " + shown + " of " + beats;
+          if (running && beatEl) beatEl.textContent = bpm + " BPM · Beat " + shown + " of " + beats;
+          if (running) renderDots(beats, shown - 1);
         }, delay);
         nextNote += interval;
         beatIndex++;
@@ -2555,6 +3121,7 @@
       startBtn.hidden = false;
       if (stopBtn) stopBtn.hidden = true;
       if (beatEl) beatEl.textContent = "Stopped";
+      renderDots(4, -1);
       progress(0, "Metronome stopped.");
     }
     state.cleanup = stop;
@@ -2570,7 +3137,7 @@
       timer = setInterval(schedule, 25);
       startBtn.hidden = true;
       if (stopBtn) stopBtn.hidden = false;
-      progress(20, "Metronome running. Tempo changes apply on the next beat.");
+      progress(20, "Metronome running.");
     });
 
     if (stopBtn) stopBtn.addEventListener("click", stop);
@@ -2602,9 +3169,6 @@
     if (!app) return;
     unmount();
     const config = cfg();
-    // Landing directly on /audio/ keeps the richer server-rendered hub (status
-    // and limits, processing notes and GPL source offer).
-    // Only rebuild the hub after client-side navigation, where #app is empty.
     if (app.querySelector(".itk-notice-box")) { setActiveNav(); return; }
     const PUBLIC = (config.TOOLS || []).filter(function (t) { return t.status === "implemented" || t.status === "experimental"; });
     const cats = (config.CATEGORIES || []).map(function (cat) {
@@ -2637,57 +3201,30 @@
     const app = document.getElementById("app");
     if (!app) return;
     unmount();
-    app.innerHTML = pageBreadcrumb("Audio Studio", { label: "Audio toolkit", url: "/audio/" }) +
-      '<section class="tk-hero tk-hero--studio"><div class="tk-hero-main">' +
-      '<section class="tool-head itk-head atk-head tk-head"><span class="eyebrow">Bench Audio Toolkit · Studio</span><h1>Audio Studio</h1>' +
-      "<p>Load one audio file and run a repeatable chain: normalise loudness, add a short fade-in and export a clean MP3. The processing stays on this device.</p>" +
-      '<div class="itk-meta tk-stats"><span class="itk-chip">One file at a time</span><span class="itk-chip">MP3 192 kbps output</span><span class="itk-chip">-16 LUFS target</span></div>' +
-      '<div class="tk-actions"><a class="btn" href="#audio-studio-workspace">Open the workspace</a><a class="btn secondary" href="/audio/">Back to all audio tools</a></div></section>' +
-      '</div><aside class="tk-hero-side" aria-label="Studio highlights"><span class="tk-trust-pill"><span aria-hidden="true">&#128274;</span> 100% local · no upload · no signup</span>' +
-      '<section class="tk-start-card"><span class="tk-kicker">Two steps</span><h2>Fixed chain, honest output</h2><ol class="tk-step-list"><li><b>01</b> Add audio</li><li><b>02</b> Run chain</li><li><b>03</b> Export MP3</li></ol></section>' +
-      '<section class="tk-start-card tk-start-card--quiet"><span class="tk-kicker">Need more control?</span><p>Open a single-purpose tool for trimming, format conversion, gain, denoise or analysis.</p><a href="/audio/trimmer/">Open Audio Trimmer <span aria-hidden="true">→</span></a></section></aside></section>' +
-      studioQuickAnswerHtml() +
-      '<section class="tk-section-head" id="audio-studio-workspace"><div><span class="tk-kicker">Workspace</span><h2>Run a predictable audio chain</h2></div><p>Add audio on the left, run the fixed chain, then download the MP3 on the right.</p></section>' +
-      '<section class="itk tk-studio-shell"><div class="itk-grid"><div class="itk-panel tk-panel">' +
-      '<span class="tk-step-badge">01</span><h2>Add audio</h2><div id="atk-drop" class="drop" role="button" tabindex="0"><strong>Drop an audio file</strong><span>or click to browse. Stays on this device.</span><input id="atk-file" type="file" accept="' + AUDIO_ACCEPT + '" hidden></div>' +
-      '<div class="itk-actions"><button class="btn btn-lg" id="atk-studio-run" type="button">Run chain</button></div>' +
-      '<div class="itk-progress"><div class="itk-bar"><span id="atk-bar-fill"></span></div><p id="atk-status">Ready.</p></div></div>' +
-      '<div class="itk-panel tk-panel"><span class="tk-step-badge">02</span><h2>Results</h2><div id="atk-results" class="itk-results"><div class="itk-empty"><strong>No results yet</strong><span>Add a file and run the chain.</span></div></div></div></div></section>' +
-      '<section class="seo-section tk-seo"><span class="tk-kicker">Details</span><h2>What Audio Studio does</h2><p>Audio Studio decodes the selected file, normalises perceived loudness to -16 LUFS, adds a gentle one-second fade-in and encodes the result as MP3. It is deliberately fixed so the output is repeatable.</p><h2>Limits</h2><p>One file is processed at a time. Large or unusual files may be rejected by the browser decoder; that failure is reported honestly. The FFmpeg engine is cached after its first download and is not loaded from a third-party CDN.</p></section>';
-
-    let file = null;
-    const dropEl = document.getElementById("atk-drop");
-    const fileEl = document.getElementById("atk-file");
-    const runEl = document.getElementById("atk-studio-run");
-    const statusEl = document.getElementById("atk-status");
-    const barEl = document.getElementById("atk-bar-fill");
-    const resultsEl = document.getElementById("atk-results");
-    const urls = [];
-    active = { urls: urls, cleanup: function () { revokeAll(urls); } };
-
-    function pick() { if (fileEl) fileEl.click(); }
-    if (dropEl) { dropEl.addEventListener("click", pick); dropEl.addEventListener("dragover", function (e) { e.preventDefault(); }); dropEl.addEventListener("drop", function (e) { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files[0]) { file = e.dataTransfer.files[0]; if (statusEl) statusEl.textContent = "Loaded " + file.name; } }); }
-    if (fileEl) fileEl.addEventListener("change", function () { if (fileEl.files[0]) { file = fileEl.files[0]; if (statusEl) statusEl.textContent = "Loaded " + file.name; } fileEl.value = ""; });
-    if (runEl) runEl.addEventListener("click", async function () {
-      if (!file) { statusEl.textContent = "Add a file first."; return; }
-      revokeAll(urls);
-      runEl.disabled = true;
-      try {
-        // A fixed, real chain: loudness-normalise + fade + MP3 encode.
-        const wav = await fileToWavBytes(file, function (p, m) { barEl.style.width = p + "%"; if (m) statusEl.textContent = m; });
-        barEl.style.width = "60%"; statusEl.textContent = "Normalising and encoding";
-        const args = ["-hide_banner", "-y", "-i", "in.wav", "-af", "loudnorm=I=-16:TP=-1:LRA=11,afade=t=in:st=0:d=1", "-c:a", "libmp3lame", "-b:a", "192k", "out.mp3"];
-        const bytes = await ffRun(null, "in.wav", wav.bytes, args, "out.mp3");
-        const blob = new Blob([bytes], { type: "audio/mpeg" });
-        const url = URL.createObjectURL(blob); urls.push(url);
-        renderResults(resultsEl, [{ name: safeName(file.name, "") + "-studio.mp3", blob: blob, size: blob.size, kind: "audio", note: "Normalised to -16 LUFS, fade-in, MP3 192 kbps.", url: url }], [], urls);
-        barEl.style.width = "100%"; statusEl.textContent = "Done.";
-      } catch (err) {
-        const message = err && err.message ? err.message : String(err);
-        renderResults(resultsEl, [], [{ name: file.name, message: message }], urls);
-        statusEl.textContent = "Failed: " + message;
-      } finally { runEl.disabled = false; }
-    });
+    const config = cfg();
+    document.title = "Audio Studio: normalise loudness, fade and MP3 export | Bench";
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = (config.SITE_URL || "https://bench.progeni.live") + "/audio/studio/";
+    const studioTool = {
+      id: "audio-studio",
+      slug: "studio",
+      name: "Audio Studio",
+      category: "clean",
+      handler: "audioStudio",
+      engine: "ffmpeg",
+      status: "implemented",
+      summary: "Normalise any track to standard -16 LUFS loudness, add a smooth fade-in, and export a clean MP3 locally.",
+      maxFiles: 1,
+      inputs: ["WAV", "MP3", "FLAC", "M4A", "OGG"],
+      outputs: ["MP3"],
+      action: "Run Mastering Chain",
+      options: [
+        { key: "target", label: "Target loudness", type: "select", value: "-16", options: [{ value: "-14", label: "-14 LUFS (Streaming / YouTube)" }, { value: "-16", label: "-16 LUFS (Podcast / Standard)" }, { value: "-19", label: "-19 LUFS (Audiobook / Quiet)" }] },
+        { key: "fadeIn", label: "Smooth fade-in (seconds)", type: "number", value: 1, min: 0, max: 10, step: 0.5 },
+        { key: "bitrate", label: "MP3 bitrate", type: "select", value: "192", options: [{ value: "128", label: "128 kbps" }, { value: "192", label: "192 kbps" }, { value: "320", label: "320 kbps" }] }
+      ]
+    };
+    return mountAudioStudioPro(studioTool, app);
   }
 
   function mountNotFound(slug) {

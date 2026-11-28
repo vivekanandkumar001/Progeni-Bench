@@ -356,6 +356,16 @@ function layout({ tool, body }) {
       </div>
     </details>
   `;
+
+  if (tool.id !== "labels" && typeof window !== "undefined" && window.ProWorkbench) {
+    window.ProWorkbench.mount({
+      title: tool.name,
+      badge: hasTranslationBackend ? "PDF local · DeepL text" : "Zero uploads",
+      chipText: tool.cat,
+      backHref: "/",
+      backLabel: "All tools"
+    });
+  }
 }
 
 function picker(multiple = false, accept = "*/*") {
@@ -989,7 +999,7 @@ async function safeZone(f, rs) {
       <figcaption>Your frame with the ${esc(pName)} guide drawn on it. Download it to use as a reference in your editor.</figcaption>
     </figure>
     <div class="vz-result-actions">
-      <button class="btn" id="dl-overlay">Download overlay PNG</button>
+      <button type="button" class="btn" id="dl-overlay">Download overlay PNG</button>
       <span class="vz-result-hint">Switch platform above to compare overlays instantly.</span>
     </div>
   `;
@@ -1068,7 +1078,7 @@ function csvTool(id, t, rs) {
       <div class="cs-controls">
         <label class="cs-field"><span>Column to split</span><select id="col">${h.map((x, i) => `<option value="${i}">${esc(x || "Column " + (i + 1))}</option>`).join("")}</select></label>
         <label class="cs-field"><span>Delimiter</span><input id="delim" value=" " maxlength="3" aria-label="Delimiter"><small>Use a space, comma, slash or any short separator.</small></label>
-        <button class="btn" id="go">Preview split</button>
+        <button type="button" class="btn" id="go">Preview split</button>
       </div>
       <div class="cs-preview" id="cs-preview">
         <div class="cs-preview-empty"><strong>No split preview yet.</strong><span>Pick a column and delimiter, then run the split to see the new headers and sample rows.</span></div>
@@ -1102,7 +1112,7 @@ function csvTool(id, t, rs) {
       `;
       $("#cs-download").innerHTML = `
         <div class="cs-ready"><strong>Ready to download.</strong><span>${out.length - 1} rows · ${out[0].length} columns · UTF-8 CSV</span></div>
-        <button class="btn" id="dl">Download cleaned CSV</button>
+        <button type="button" class="btn" id="dl">Download cleaned CSV</button>
       `;
       $("#dl").onclick = () => textDownload(csvOut(out), "cleaned.csv", "text/csv");
     };
@@ -1118,7 +1128,7 @@ function csvTool(id, t, rs) {
       <div class="cs-controls">
         <label class="cs-field"><span>Date column</span><select id="col">${h.map((x, i) => `<option value="${i}">${esc(x || "Column " + (i + 1))}</option>`).join("")}</select></label>
         <label class="cs-field"><span>Target format</span><select id="fmt"><option value="YYYY-MM-DD">ISO standard (YYYY-MM-DD)</option><option value="MM/DD/YYYY">US standard (MM/DD/YYYY)</option><option value="DD/MM/YYYY">European standard (DD/MM/YYYY)</option></select><small>Ambiguous values are flagged before conversion.</small></label>
-        <button class="btn" id="go">Preview dates</button>
+        <button type="button" class="btn" id="go">Preview dates</button>
       </div>
       <div class="cs-preview" id="cs-date-preview">
         <div class="cs-preview-empty"><strong>No preview yet.</strong><span>Pick a column and target format, then run the normalizer to sample the conversions.</span></div>
@@ -1185,7 +1195,7 @@ function csvTool(id, t, rs) {
         if (!dlWrap) return;
         dlWrap.innerHTML = `
           <div class="cs-ready"><strong>Ready to download.</strong><span>${out.length - 1} rows · ${fmt} · UTF-8 CSV</span></div>
-          <button class="btn" id="dl">Download normalized CSV</button>
+          <button type="button" class="btn" id="dl">Download normalized CSV</button>
         `;
         $("#dl").onclick = () => textDownload(csvOut(out), "normalized.csv", "text/csv");
       };
@@ -1201,7 +1211,7 @@ function csvTool(id, t, rs) {
           </div>
           <div class="cs-ambiguity-list">
             ${ambiguous.slice(0, 8).map(a => `
-              <div class="cs-ambiguity-row">
+              <div class="cs-ambiguity-row ambiguity-row">
                 <span class="cs-ambiguity-row-id">Row ${a.rowIndex + 1}</span>
                 <code>${esc(a.original)}</code>
                 <span>US <strong>${a.val1}/${a.val2}/${a.year}</strong></span>
@@ -1465,7 +1475,7 @@ async function panorama(f, rs) {
       <div class="pg-tiles" id="pg">${tileCards}</div>
     </section>
     <div class="pg-actions">
-      <button class="btn" id="dl-all-tiles">Download all ${tileBlobs.length} tiles</button>
+      <button type="button" class="btn" id="dl-all-tiles">Download all ${tileBlobs.length} tiles</button>
       <span>Each tile is a high-resolution PNG · saved locally from your browser</span>
     </div>
   `;
@@ -1919,7 +1929,24 @@ function initHomeCatalog() {
   benchRenderRecent();
 }
 
+function setProToolShell(active, workbench = false, generic = false) {
+  if (!document.body) return;
+  document.body.classList.toggle("pro-tool-page", !!active);
+  document.body.classList.toggle("pro-workbench", !!active && !!workbench);
+  document.body.classList.toggle("pro-workbench-tool", !!active && !!workbench && !!generic);
+  if (active && !document.querySelector('link[href^="/tool-page-pro.css"]')) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/tool-page-pro.css";
+    document.head.appendChild(link);
+  }
+  if (!active && typeof window !== "undefined" && window.ProWorkbench) {
+    window.ProWorkbench.unmount();
+  }
+}
+
 function home() {
+  setProToolShell(false);
   // If #app was replaced by a tool view earlier in this session, the catalogue
   // markup is gone. Rebuilding it from JS would produce the legacy layout, so
   // load the pre-rendered home document instead.
@@ -2051,9 +2078,1116 @@ function home() {
   initHomeCatalog();
 }
 
+function mountSvgCleanerStudio(tool) {
+  if (!app) return;
+  revokeResultURLs(app);
+  const related = TOOLS.filter(t => t.id !== tool.id && t.cat === tool.cat).slice(0, 6);
+  const faqList = (tool.faq && tool.faq.length) ? tool.faq : [];
+  const useCasesList = (tool.useCases && tool.useCases.length) ? tool.useCases : [];
+
+  document.title = `${tool.name}: Free Online, No Upload | ${SITE_NAME}`;
+  const canonicalEl = document.querySelector('link[rel="canonical"]');
+  if (canonicalEl) canonicalEl.href = `${SITE_URL}/tools/${tool.id}/`;
+
+  const SAMPLES = {
+    xss: {
+      name: "company-shield-badge.svg",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="urn:schemas-inkscape:metadata" width="640" height="400" viewBox="0 0 640 400" onload="console.warn('blocked')">\n  <!-- Exported from design editor · includes hidden script & link -->\n  <defs>\n    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>\n  </defs>\n  <rect width="640" height="400" rx="22" fill="url(#bg)"/>\n  <circle cx="320" cy="175" r="78" fill="#60a5fa" opacity="0.22"/>\n  <path d="M320 112 L374 136 V182 C374 220 350 250 320 264 C290 250 266 220 266 182 V136 Z" fill="#ffffff"/>\n  <path d="M298 186 L314 202 L346 168" fill="none" stroke="#173fbd" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>\n  <text x="320" y="316" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="700" fill="#ffffff">Clean &amp; Safe Vector Artwork</text>\n  <a href="javascript:void(0)"><text x="320" y="348" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" fill="#93c5fd">Ready for websites, blogs &amp; design apps</text></a>\n  <script>console.log("removed by Bench SVG Cleaner")</script>\n</svg>`
+    },
+    card: {
+      name: "hero-vector-card.svg",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">\n  <!-- Layered vector card with comments & spacing -->\n  <rect width="640" height="400" rx="24" fill="#eff6ff"/>\n  <rect x="44" y="44" width="552" height="312" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>\n  <rect x="76" y="80" width="210" height="240" rx="14" fill="#173fbd"/>\n  <circle cx="181" cy="175" r="52" fill="#60a5fa"/>\n  <rect x="130" y="250" width="102" height="14" rx="7" fill="#ffffff" opacity="0.9"/>\n  <rect x="316" y="96" width="240" height="24" rx="8" fill="#0f172a"/>\n  <rect x="316" y="138" width="210" height="14" rx="6" fill="#94a3b8"/>\n  <rect x="316" y="164" width="176" height="14" rx="6" fill="#cbd5e1"/>\n  <rect x="316" y="220" width="136" height="42" rx="10" fill="#2563eb"/>\n</svg>`
+    },
+    icon: {
+      name: "app-mark-icon.svg",
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">\n  <!-- Compact UI vector mark -->\n  <rect width="480" height="480" rx="104" fill="#173fbd"/>\n  <rect x="108" y="116" width="264" height="248" rx="34" fill="#ffffff" opacity="0.16"/>\n  <path d="M162 248 L216 302 L326 184" fill="none" stroke="#ffffff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>`
+    }
+  };
+
+  const state = {
+    fileName: "", raw: "", cleaned: "",
+    activeTab: "main", viewMode: "split", bg: "checker",
+    zoom: 100, panX: 0, panY: 0, expanded: false,
+    origUrl: "", cleanUrl: "", minify: true, comments: true, stripMeta: true,
+    filename: "cleaned.svg"
+  };
+
+  app.innerHTML = `
+    <div class="studio lbl-studio cmp-studio svgc-studio">
+      <div class="lbl-topbar">
+        <div class="lbl-topbar-left">
+          <div class="lbl-brand-pill">
+            <span class="lbl-brand-title">SVG Cleaner</span>
+            <span class="lbl-brand-badge">Zero uploads</span>
+          </div>
+          <button type="button" class="btn secondary btn-sm" id="svgc-sample-top">Try sample</button>
+          <button type="button" class="btn secondary btn-sm" id="svgc-clear-top">Clear</button>
+        </div>
+        <div class="lbl-topbar-center">
+          <div class="lbl-view-seg" role="group" aria-label="Workspace view">
+            <button type="button" class="lbl-view-btn active" data-svgc-view="split" aria-pressed="true">Compare</button>
+            <button type="button" class="lbl-view-btn" data-svgc-view="side" aria-pressed="false">Side-by-Side</button>
+            <button type="button" class="lbl-view-btn" data-svgc-view="code" aria-pressed="false">View Code</button>
+          </div>
+          <span class="lbl-sheet-pill" id="svgc-top-pill">Ready</span>
+        </div>
+        <div class="lbl-topbar-right">
+          <a class="btn secondary btn-sm wb-back-link" href="/">All tools</a>
+          <button type="button" class="btn secondary btn-sm" id="svgc-guide-btn" aria-expanded="false" aria-controls="cmp-guide-drawer">? Guide</button>
+          <button type="button" class="btn secondary btn-sm" id="svgc-copy-top" disabled>Copy SVG</button>
+          <button type="button" class="btn btn-sm" id="dl" disabled>Download Clean SVG</button>
+        </div>
+      </div>
+
+      <div class="lbl-studio-body">
+        <aside class="lbl-inspector">
+          <nav class="lbl-tabs" role="tablist" aria-label="SVG cleaner panels">
+            <button type="button" class="lbl-rail-btn active" data-svgc-tab="main" role="tab" aria-selected="true">Clean</button>
+            <button type="button" class="lbl-rail-btn" data-svgc-tab="samples" role="tab" aria-selected="false">Samples</button>
+            <button type="button" class="lbl-rail-btn" data-svgc-tab="export" role="tab" aria-selected="false">Export</button>
+          </nav>
+
+          <div class="lbl-drawer">
+            <section class="lbl-panel" data-svgc-panel="main">
+              <div class="lbl-sec">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Cleanup Options</span><span class="svgc-lock-badge">Auto-protected</span></div>
+                <label class="lbl-chk"><input type="checkbox" checked disabled><span>Remove unsafe scripts &amp; clickable code</span></label>
+                <label class="lbl-chk"><input type="checkbox" id="svgc-meta" checked><span>Strip extra app data (Inkscape / Sketch)</span></label>
+                <label class="lbl-chk"><input type="checkbox" id="svgc-comments" checked><span>Remove hidden notes &amp; comments</span></label>
+                <label class="lbl-chk"><input type="checkbox" id="svgc-minify" checked><span>Shrink file size (remove blank spaces)</span></label>
+              </div>
+              <div class="lbl-sec">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Add SVG File or Paste Text</span><button type="button" class="lbl-link-btn" id="svgc-load-xss">Try sample</button></div>
+                <div class="svgc-file-pill" id="svgc-file-pill" hidden>
+                  <span class="svgc-file-dot" aria-hidden="true"></span>
+                  <div style="flex:1;min-width:0"><strong id="svgc-file-name">sample.svg</strong><small id="svgc-file-sub">Cleaned locally</small></div>
+                  <button type="button" class="lbl-link-btn" id="svgc-change-file">Change</button>
+                </div>
+                <details class="svgc-paste-box" id="svgc-paste-box">
+                  <summary>Paste SVG code manually</summary>
+                  <textarea id="svgc-paste" class="svgc-paste" rows="3" spellcheck="false" placeholder="Paste <svg>...</svg> code here"></textarea>
+                </details>
+              </div>
+              <div class="lbl-sec lbl-sec--last">
+                <input id="file" type="file" accept=".svg,image/svg+xml" hidden>
+                <div class="itk-progress"><div class="itk-bar"><span id="svgc-bar"></span></div><p id="svgc-status">Ready · Zero server uploads</p></div>
+              </div>
+            </section>
+
+            <section class="lbl-panel" data-svgc-panel="samples" hidden>
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Quick Sample SVGs</span></div>
+                <div class="lbl-tpl-cards cmp-preset-cards">
+                  <button type="button" class="lbl-tpl-card cmp-preset-card" data-svgc-sample="xss">
+                    <span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>Safety Test Badge</strong><span class="lbl-tpl-up">Audit</span></span><small>Tests removal of hidden scripts &amp; unsafe links</small></span>
+                  </button>
+                  <button type="button" class="lbl-tpl-card cmp-preset-card" data-svgc-sample="card">
+                    <span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>Illustration Card</strong><span class="lbl-tpl-up">Vector</span></span><small>Multi-layer card with extra blank space</small></span>
+                  </button>
+                  <button type="button" class="lbl-tpl-card cmp-preset-card" data-svgc-sample="icon">
+                    <span class="lbl-tpl-info"><span class="lbl-tpl-head"><strong>Minimal App Icon</strong><span class="lbl-tpl-up">480px</span></span><small>Crisp UI badge icon</small></span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="lbl-panel" data-svgc-panel="export" hidden>
+              <div class="lbl-sec">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Preview Background</span></div>
+                <div class="cmp-q-pills" role="group" aria-label="Preview background">
+                  <button type="button" class="lbl-chip active" data-svgc-bg="checker">Grid</button>
+                  <button type="button" class="lbl-chip" data-svgc-bg="light">White</button>
+                  <button type="button" class="lbl-chip" data-svgc-bg="dark">Dark</button>
+                </div>
+              </div>
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Save Options</span></div>
+                <label class="st-field"><span>Clean file name</span><input type="text" id="svgc-fname" value="cleaned.svg" maxlength="64"></label>
+                <div class="cmp-batch-btns">
+                  <button type="button" class="btn btn-sm" id="svgc-dl-tab">Download SVG</button>
+                  <button type="button" class="btn secondary btn-sm" id="svgc-copy-uri">Copy Embed Link</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="lbl-inspector-foot"><span>Artwork &amp; size preserved</span><span>·</span><span>Safe for web &amp; print</span></div>
+        </aside>
+
+        <main class="lbl-stage">
+          <div class="lbl-stage-canvas-grid" id="cmp-canvas-grid">
+            <div class="studio-canvas-viewport cmp-viewport svgc-viewport" id="cmp-viewport">
+              <div class="cmp-compare-shell" id="cmp-compare-shell">
+                <div class="cmp-compare-frame" id="cmp-compare-frame" hidden>
+                  <img class="cmp-img-after" id="svgc-img-after" alt="Clean SVG preview" draggable="false">
+                  <div class="cmp-before-clip" id="cmp-before-clip"><img class="cmp-img-before" id="svgc-img-before" alt="Original SVG preview" draggable="false"></div>
+                  <div class="cmp-divider" id="cmp-divider"><span class="cmp-handle" id="cmp-handle" aria-hidden="true">⇄</span></div>
+                  <span class="cmp-tag cmp-tag--before" id="svgc-tag-before">BEFORE</span>
+                  <span class="cmp-tag cmp-tag--after" id="svgc-tag-after">CLEAN</span>
+                </div>
+
+                <div class="cmp-side-grid" id="cmp-side-grid" hidden>
+                  <figure class="cmp-side-pane">
+                    <figcaption class="cmp-side-head"><span>Original SVG</span><strong id="svgc-side-orig-meta">—</strong></figcaption>
+                    <div class="cmp-side-box"><img id="svgc-side-orig" alt="Original SVG preview" draggable="false"></div>
+                  </figure>
+                  <figure class="cmp-side-pane">
+                    <figcaption class="cmp-side-head"><span>Cleaned Safe SVG</span><strong id="svgc-side-clean-meta">—</strong></figcaption>
+                    <div class="cmp-side-box"><img id="svgc-side-clean" alt="Clean SVG preview" draggable="false"></div>
+                  </figure>
+                </div>
+
+                <div class="cmp-empty-stage" id="svgc-empty-stage">
+                  <button type="button" class="cmp-hero-drop" id="svgc-hero-drop">
+                    <span class="cmp-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+                    <strong>Drop your SVG image here or click to open</strong>
+                    <span class="cmp-hero-sub">Removes hidden scripts, broken links, and extra app bloat while keeping your design crisp.</span>
+                  </button>
+                  <div class="cmp-hero-samples">
+                    <button type="button" class="cmp-sample-tile" data-svgc-sample="xss">
+                      <svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#0f172a"/><circle cx="44" cy="27" r="16" fill="#2563eb"/><path d="M36 27 L42 33 L54 20" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <div><strong>Safety Test Badge</strong><small>Strips hidden scripts &amp; links</small></div>
+                    </button>
+                    <button type="button" class="cmp-sample-tile" data-svgc-sample="card">
+                      <svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#eff6ff"/><rect x="8" y="8" width="28" height="38" rx="4" fill="#173fbd"/><rect x="42" y="12" width="38" height="8" rx="2" fill="#0f172a"/><rect x="42" y="26" width="30" height="5" rx="2" fill="#94a3b8"/><rect x="42" y="36" width="22" height="10" rx="3" fill="#2563eb"/></svg>
+                      <div><strong>Illustration Card</strong><small>Layered card · shrink size</small></div>
+                    </button>
+                    <button type="button" class="cmp-sample-tile" data-svgc-sample="icon">
+                      <svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#eef2ff"/><rect x="26" y="9" width="36" height="36" rx="8" fill="#173fbd"/><path d="M36 27 L42 33 L53 21" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <div><strong>Minimal App Icon</strong><small>480×480 crisp icon</small></div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="svgc-diff-grid" id="svgc-code-stage" hidden>
+                <section class="svgc-code-pane">
+                  <header><strong>Original Input</strong><span id="svgc-raw-len">—</span></header>
+                  <pre id="svgc-raw-code"></pre>
+                </section>
+                <section class="svgc-code-pane svgc-code-pane--clean">
+                  <header><strong>Cleaned Safe Output</strong><span class="svgc-code-meta"><span id="svgc-clean-len">—</span><button type="button" class="lbl-inline-link" id="svgc-copy-code">Copy</button></span></header>
+                  <pre id="svgc-clean-code"></pre>
+                </section>
+              </div>
+            </div>
+
+            <aside class="lbl-stage-right" id="cmp-stage-right" aria-label="Cleanup summary and safety check">
+              <div class="lbl-closeup-card">
+                <div class="lbl-closeup-head">
+                  <strong>Cleanup Summary</strong>
+                  <span class="cmp-saved-pill" id="svgc-saved-pill">Waiting for SVG</span>
+                </div>
+                <div class="cmp-meter-card">
+                  <div class="cmp-bytes-row">
+                    <div><small>Before</small><strong id="svgc-orig-size">—</strong></div>
+                    <div class="cmp-arrow" aria-hidden="true">→</div>
+                    <div><small>After</small><strong id="svgc-clean-size">—</strong></div>
+                  </div>
+                  <div class="cmp-bar-track"><span class="cmp-bar-fill" id="svgc-savings-bar" style="width:0%"></span></div>
+                  <div class="cmp-dims-row">
+                    <span id="svgc-tags-text">Shapes: —</span>
+                    <span id="svgc-viewbox-text">Size: —</span>
+                  </div>
+                </div>
+                <div class="lbl-closeup-foot">
+                  <span class="lbl-closeup-note">Cleaned privately in your browser</span>
+                  <button type="button" class="btn btn-xs" id="svgc-dl-right" disabled>Download File</button>
+                </div>
+              </div>
+
+              <div class="lbl-specs-card">
+                <div class="lbl-specs-head"><strong>Safety Check</strong><span class="lbl-out-tag" id="svgc-audit-tag">Ready</span></div>
+                <div class="cmp-priv-grid" id="svgc-audit-grid">
+                  <div><span>Embedded Scripts</span><b id="svgc-au-scripts">—</b></div>
+                  <div><span>Interactive Actions</span><b id="svgc-au-events">—</b></div>
+                  <div><span>Unsafe Links</span><b id="svgc-au-urls">—</b></div>
+                  <div><span>Design App Bloat</span><b id="svgc-au-meta">—</b></div>
+                </div>
+              </div>
+
+              <div class="lbl-merge-card">
+                <div class="lbl-closeup-head">
+                  <strong>Ready to Use</strong>
+                  <div class="lbl-merge-head-right">
+                    <button type="button" class="lbl-inline-link" id="svgc-copy-right" disabled>Copy SVG</button>
+                  </div>
+                </div>
+                <div class="svgc-ready-body">
+                  <p class="svgc-ready-note" id="svgc-snippet">Open or drop an SVG file to verify safety and shrink its size.</p>
+                  <div class="svgc-quick-actions">
+                    <button type="button" class="btn secondary btn-xs" id="svgc-open-code" disabled>View Code Diff</button>
+                    <button type="button" class="btn secondary btn-xs" id="svgc-copy-uri-right" disabled>Copy Embed Link</button>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <div class="lbl-stage-foot">
+            <div class="lbl-stage-tip"><strong>Live preview</strong> — compare Before vs After artwork and check removed items before downloading.</div>
+            <div class="lbl-stage-foot-right">
+              <div class="studio-meta" id="svgc-meta-foot">Ready · No SVG loaded</div>
+              <div class="st-zoom-group">
+                <button type="button" class="st-icon-btn" id="svgc-z-out" aria-label="Zoom out">−</button>
+                <b class="st-readout" id="svgc-z-v">100%</b>
+                <button type="button" class="st-icon-btn" id="svgc-z-in" aria-label="Zoom in">＋</button>
+                <button type="button" class="st-view-btn" id="svgc-z-fit">Fit</button>
+                <button type="button" class="st-view-btn" id="svgc-expand-btn" aria-pressed="false">Expand</button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <div class="wb-guide-drawer" id="cmp-guide-drawer" role="dialog" aria-label="${esc(tool.name)} guide and FAQ" aria-hidden="true">
+        <div class="lbl-guide-panel wb-guide-panel">
+          <div class="lbl-guide-head"><strong>${esc(tool.name)} — Guide &amp; FAQ</strong><button type="button" class="st-icon-btn" id="cmp-guide-close" aria-label="Close guide">✕</button></div>
+          <div class="lbl-guide-body">
+            <aside class="quick-answer" id="quick-answer">
+              <p class="answer-text"><strong>${esc(tool.name)}</strong> cleans and optimizes SVG artwork locally in your browser before you download or embed it.</p>
+              <dl class="key-facts">
+                <div><dt>Cost</dt><dd>Free · no account needed</dd></div>
+                <div><dt>Uploads</dt><dd>No file uploads</dd></div>
+                <div><dt>Removes</dt><dd>Hidden scripts, unsafe links, and design-app bloat</dd></div>
+              </dl>
+            </aside>
+            <details class="tool-details" id="tool-details" open>
+              <summary>About this tool — how it works, limits &amp; FAQ</summary>
+              <div class="tool-details-body">
+                <h2>What it does</h2><p>${esc(tool.whatItDoes || tool.desc)}</p>
+                ${useCasesList.length ? `<h2>Common use cases</h2><ul>${useCasesList.map(u => `<li>${esc(u)}</li>`).join("")}</ul>` : ""}
+                <h2>How to use</h2><ol>${(tool.howToUse || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+                <h2>Limits &amp; considerations</h2><p>${esc(tool.limits || "Processes valid SVG/XML files client-side.")}</p>
+                ${faqList.length ? `<h2>Frequently asked questions</h2><div class="faq-list">${faqList.map(f => `<div class="faq-item"><strong>${esc(f.q)}</strong><p>${esc(f.a)}</p></div>`).join("")}</div>` : ""}
+                <h2>Related ${esc(tool.cat)} tools</h2><div class="tool-links">${related.map(t => `<a href="/tools/${t.id}/">${esc(t.name)}</a>`).join("")}</div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const root = app.querySelector(".svgc-studio");
+  const fileEl = $("#file");
+  const pasteEl = $("#svgc-paste");
+  const statusEl = $("#svgc-status");
+  const barEl = $("#svgc-bar");
+  const dlBtns = [$("#dl"), $("#svgc-dl-right"), $("#svgc-dl-tab")].filter(Boolean);
+  const copyBtns = [$("#svgc-copy-top"), $("#svgc-copy-right"), $("#svgc-copy-uri"), $("#svgc-copy-uri-right"), $("#svgc-open-code")].filter(Boolean);
+
+  function revokeSvgUrls() {
+    if (state.origUrl) { URL.revokeObjectURL(state.origUrl); state.origUrl = ""; }
+    if (state.cleanUrl) { URL.revokeObjectURL(state.cleanUrl); state.cleanUrl = ""; }
+  }
+
+  function minifySvgStr(svg) {
+    let s = svg;
+    if (state.comments) s = s.replace(/<!--[\s\S]*?-->/g, "");
+    if (state.stripMeta) s = s.replace(/\s+(?:xmlns:(?:inkscape|sodipodi|sketch)|(?:inkscape|sodipodi|sketch):[\w-]+)="[^"]*"/gi, "");
+    if (state.minify) s = s.replace(/>\s+</g, "><").replace(/\s{2,}/g, " ").trim();
+    return s;
+  }
+
+  function applyZoomPan() {
+    const zv = $("#svgc-z-v"); if (zv) zv.textContent = state.zoom + "%";
+    const cf = $("#cmp-compare-frame");
+    if (cf) cf.style.transform = state.zoom === 100 && !state.panX && !state.panY ? "" : `translate(${state.panX}px,${state.panY}px) scale(${state.zoom / 100})`;
+    const vp = $("#cmp-viewport");
+    if (vp) vp.classList.toggle("is-zoomed", state.zoom > 100);
+  }
+
+  let splitPct = 50;
+  function updateSplitClip() {
+    const clip = $("#cmp-before-clip"), div = $("#cmp-divider");
+    if (clip) clip.style.clipPath = `inset(0 ${100 - splitPct}% 0 0)`;
+    if (div) div.style.left = splitPct + "%";
+  }
+
+  function fitFrame(vbW = 640, vbH = 400) {
+    const shell = $("#cmp-compare-shell"), frame = $("#cmp-compare-frame");
+    if (!shell || !frame) return;
+    const aw = shell.clientWidth - 16, ah = shell.clientHeight - 16;
+    if (aw <= 0 || ah <= 0) return;
+    const scale = Math.min(aw / vbW, ah / vbH);
+    frame.style.width = Math.max(80, Math.round(vbW * scale)) + "px";
+    frame.style.height = Math.max(80, Math.round(vbH * scale)) + "px";
+  }
+
+  function applyView(v) {
+    state.viewMode = v;
+    root.querySelectorAll("[data-svgc-view]").forEach(b => {
+      const on = b.dataset.svgcView === v;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    const sr = $("#cmp-stage-right"), shell = $("#cmp-compare-shell"), frame = $("#cmp-compare-frame");
+    const side = $("#cmp-side-grid"), code = $("#svgc-code-stage"), grid = $("#cmp-canvas-grid");
+    const empty = $("#svgc-empty-stage");
+    const has = Boolean(state.cleaned);
+    if (sr) sr.hidden = state.expanded;
+    if (grid) grid.classList.toggle("is-expanded", state.expanded);
+    if (shell) shell.hidden = v === "code";
+    if (code) code.hidden = !has || v !== "code";
+    if (empty) empty.hidden = has;
+    if (frame) frame.hidden = !has || v !== "split";
+    if (side) side.hidden = !has || v !== "side";
+  }
+
+  function runSanitize() {
+    const raw = String(state.raw || "").trim();
+    const fp = $("#svgc-file-pill");
+    if (!raw) {
+      revokeSvgUrls();
+      state.cleaned = "";
+      if (fp) fp.hidden = true;
+      dlBtns.forEach(b => { b.disabled = true; });
+      copyBtns.forEach(b => { b.disabled = true; });
+      $("#svgc-top-pill").textContent = "Ready";
+      $("#svgc-saved-pill").textContent = "Waiting for SVG";
+      $("#svgc-orig-size").textContent = "—";
+      $("#svgc-clean-size").textContent = "—";
+      $("#svgc-savings-bar").style.width = "0%";
+      $("#svgc-tags-text").textContent = "Shapes: —";
+      $("#svgc-viewbox-text").textContent = "Size: —";
+      $("#svgc-au-scripts").textContent = "—";
+      $("#svgc-au-events").textContent = "—";
+      $("#svgc-au-urls").textContent = "—";
+      $("#svgc-au-meta").textContent = "—";
+      $("#svgc-audit-tag").textContent = "Ready";
+      $("#svgc-snippet").textContent = "Open or drop an SVG file to verify safety and shrink its size.";
+      $("#svgc-meta-foot").textContent = "Ready · No SVG loaded";
+      if (statusEl) statusEl.textContent = "Ready · Zero server uploads";
+      if (barEl) barEl.style.width = "0%";
+      applyView(state.viewMode);
+      return;
+    }
+    try {
+      const cleanedBase = cleanSVG(raw);
+      const cleaned = minifySvgStr(cleanedBase);
+      state.cleaned = cleaned;
+      const rawDoc = new DOMParser().parseFromString(raw, "image/svg+xml");
+      const cleanDoc = new DOMParser().parseFromString(cleaned, "image/svg+xml");
+      const rawTags = rawDoc.querySelectorAll("*").length;
+      const cleanTags = cleanDoc.querySelectorAll("*").length;
+      const scriptCnt = rawDoc.querySelectorAll("script,foreignObject,iframe,object,embed").length;
+      let eventCnt = 0, urlCnt = 0;
+      rawDoc.querySelectorAll("*").forEach(el => {
+        Array.from(el.attributes || []).forEach(at => {
+          if (/^on/i.test(at.name)) eventCnt++;
+          if ((at.name === "href" || at.name === "xlink:href") && /^\s*(javascript|vbscript|data:text\/html)/i.test(at.value)) urlCnt++;
+        });
+      });
+      const metaCnt = (raw.match(/<!--[\s\S]*?-->|xmlns:(?:inkscape|sodipodi|sketch)/gi) || []).length;
+      const svgRoot = cleanDoc.querySelector("svg");
+      const vb = (svgRoot && svgRoot.getAttribute("viewBox")) || "";
+      const pts = vb.split(/[\s,]+/).map(Number).filter(n => n > 0);
+      const vbW = pts.length === 4 ? pts[2] : (Number(svgRoot && svgRoot.getAttribute("width")) || 640);
+      const vbH = pts.length === 4 ? pts[3] : (Number(svgRoot && svgRoot.getAttribute("height")) || 400);
+
+      revokeSvgUrls();
+      state.origUrl = URL.createObjectURL(new Blob([raw], { type: "image/svg+xml" }));
+      state.cleanUrl = URL.createObjectURL(new Blob([cleaned], { type: "image/svg+xml" }));
+
+      $("#svgc-img-before").src = state.origUrl;
+      $("#svgc-img-after").src = state.cleanUrl;
+      $("#svgc-side-orig").src = state.origUrl;
+      $("#svgc-side-clean").src = state.cleanUrl;
+      $("#svgc-tag-before").textContent = "BEFORE · " + fmtBytes(raw.length);
+      $("#svgc-tag-after").textContent = "CLEAN · " + fmtBytes(cleaned.length);
+      $("#svgc-side-orig-meta").textContent = rawTags + " items · " + fmtBytes(raw.length);
+      $("#svgc-side-clean-meta").textContent = cleanTags + " items · " + fmtBytes(cleaned.length);
+      $("#svgc-raw-len").textContent = fmtBytes(raw.length);
+      $("#svgc-clean-len").textContent = fmtBytes(cleaned.length);
+      $("#svgc-raw-code").textContent = raw;
+      $("#svgc-clean-code").textContent = cleaned;
+
+      const saved = raw.length ? Math.round((1 - cleaned.length / raw.length) * 100) : 0;
+      const threatsTotal = scriptCnt + eventCnt + urlCnt;
+      if (fp) {
+        fp.hidden = false;
+        $("#svgc-file-name").textContent = state.fileName || "pasted.svg";
+        $("#svgc-file-sub").textContent = `${fmtBytes(raw.length)} → ${fmtBytes(cleaned.length)} · ${threatsTotal ? threatsTotal + " issues removed" : "Safe"}`;
+      }
+      $("#svgc-top-pill").textContent = threatsTotal ? `${threatsTotal} Issue${threatsTotal === 1 ? "" : "s"} Fixed` : "Clean & Safe";
+      $("#svgc-saved-pill").textContent = saved >= 0 ? `${saved}% smaller` : `${Math.abs(saved)}% larger`;
+      $("#svgc-orig-size").textContent = fmtBytes(raw.length);
+      $("#svgc-clean-size").textContent = fmtBytes(cleaned.length);
+      $("#svgc-savings-bar").style.width = Math.max(8, Math.min(100, Math.round((cleaned.length / Math.max(1, raw.length)) * 100))) + "%";
+      $("#svgc-tags-text").textContent = `${cleanTags} shapes kept` + (rawTags > cleanTags ? ` (${rawTags - cleanTags} removed)` : "");
+      $("#svgc-viewbox-text").textContent = `Canvas: ${vbW} × ${vbH} px`;
+      $("#svgc-au-scripts").textContent = scriptCnt ? `${scriptCnt} removed ✓` : "None found ✓";
+      $("#svgc-au-events").textContent = eventCnt ? `${eventCnt} removed ✓` : "None found ✓";
+      $("#svgc-au-urls").textContent = urlCnt ? `${urlCnt} blocked ✓` : "None found ✓";
+      $("#svgc-au-meta").textContent = metaCnt ? `${metaCnt} cleaned ✓` : "Clean ✓";
+      $("#svgc-audit-tag").textContent = threatsTotal ? "Cleaned & Safe ✓" : "Verified Safe ✓";
+      $("#svgc-snippet").textContent = `Safe for websites, React/HTML, and design tools (${cleanTags} vector elements kept, zero active scripts).`;
+      $("#svgc-meta-foot").textContent = `${state.fileName || "pasted.svg"} · ${fmtBytes(raw.length)} → ${fmtBytes(cleaned.length)}`;
+      if (statusEl) statusEl.textContent = `Ready · Cleaned down to ${fmtBytes(cleaned.length)}`;
+      if (barEl) barEl.style.width = "100%";
+
+      dlBtns.forEach(b => { b.disabled = false; });
+      copyBtns.forEach(b => { b.disabled = false; });
+      fitFrame(vbW, vbH);
+      applyView(state.viewMode);
+      updateSplitClip();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message || "Could not read SVG file";
+      $("#svgc-top-pill").textContent = "Check SVG file";
+    }
+  }
+
+  function loadSvgText(text, name, fromPaste) {
+    state.raw = String(text || "");
+    state.fileName = name || "artwork.svg";
+    if (pasteEl && fromPaste) pasteEl.value = state.raw;
+    else if (pasteEl && !fromPaste) pasteEl.value = "";
+    const base = state.fileName.replace(/\.svg$/i, "") || "cleaned";
+    state.filename = base + "-clean.svg";
+    const fnEl = $("#svgc-fname"); if (fnEl) fnEl.value = state.filename;
+    runSanitize();
+  }
+
+  function pickFile(list) {
+    const f = list && list[0];
+    if (!f) return;
+    readText(f).then(txt => loadSvgText(txt, f.name, false)).catch(() => {});
+  }
+
+  const dropEl = $("#drop"), heroDrop = $("#svgc-hero-drop");
+  const triggerPick = () => { if (fileEl) fileEl.click(); };
+  [dropEl, heroDrop].forEach(el => {
+    if (!el) return;
+    el.addEventListener("click", triggerPick);
+    ["dragenter", "dragover"].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.add("drag"); }));
+    ["dragleave", "drop"].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove("drag"); }));
+    el.addEventListener("drop", e => pickFile(e.dataTransfer && e.dataTransfer.files));
+  });
+  if (fileEl) fileEl.addEventListener("change", () => { pickFile(fileEl.files); fileEl.value = ""; });
+  const changeBtn = $("#svgc-change-file"); if (changeBtn) changeBtn.addEventListener("click", triggerPick);
+  $("#svgc-sample-top").addEventListener("click", () => loadSvgText(SAMPLES.xss.svg, SAMPLES.xss.name, false));
+  $("#svgc-load-xss").addEventListener("click", () => loadSvgText(SAMPLES.xss.svg, SAMPLES.xss.name, false));
+  $("#svgc-clear-top").addEventListener("click", () => { state.raw = ""; if (pasteEl) pasteEl.value = ""; runSanitize(); });
+
+  root.querySelectorAll("[data-svgc-sample]").forEach(b => b.addEventListener("click", () => {
+    const smp = SAMPLES[b.dataset.svgcSample];
+    if (smp) loadSvgText(smp.svg, smp.name, false);
+  }));
+  root.querySelectorAll("[data-svgc-tab]").forEach(b => b.addEventListener("click", () => {
+    state.activeTab = b.dataset.svgcTab;
+    root.querySelectorAll("[data-svgc-tab]").forEach(t => { t.classList.toggle("active", t === b); t.setAttribute("aria-selected", String(t === b)); });
+    root.querySelectorAll("[data-svgc-panel]").forEach(p => { p.hidden = p.dataset.svgcPanel !== state.activeTab; });
+  }));
+  root.querySelectorAll("[data-svgc-view]").forEach(b => b.addEventListener("click", () => applyView(b.dataset.svgcView)));
+  root.querySelectorAll("[data-svgc-bg]").forEach(b => b.addEventListener("click", () => {
+    state.bg = b.dataset.svgcBg;
+    root.querySelectorAll("[data-svgc-bg]").forEach(c => c.classList.toggle("active", c === b));
+    $("#cmp-viewport").dataset.bg = state.bg;
+  }));
+
+  ["svgc-meta", "svgc-comments", "svgc-minify"].forEach(id => {
+    const el = $("#" + id);
+    if (el) el.addEventListener("change", () => {
+      state.stripMeta = $("#svgc-meta").checked;
+      state.comments = $("#svgc-comments").checked;
+      state.minify = $("#svgc-minify").checked;
+      if (state.raw) runSanitize();
+    });
+  });
+  if (pasteEl) pasteEl.addEventListener("input", () => { state.raw = pasteEl.value; state.fileName = "pasted.svg"; runSanitize(); });
+
+  const downloadClean = () => { if (state.cleaned) textDownload(state.cleaned, ($("#svgc-fname")?.value || "cleaned.svg").trim() || "cleaned.svg", "image/svg+xml"); };
+  dlBtns.forEach(b => b.addEventListener("click", downloadClean));
+  const copyClean = (uri, btn) => {
+    if (!state.cleaned) return;
+    const payload = uri ? "data:image/svg+xml;utf8," + encodeURIComponent(state.cleaned) : state.cleaned;
+    try {
+      navigator.clipboard.writeText(payload);
+      if (btn) { const orig = btn.textContent; btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = orig; }, 1200); }
+    } catch (_) {}
+  };
+  $("#svgc-copy-top").addEventListener("click", e => copyClean(false, e.currentTarget));
+  $("#svgc-copy-right").addEventListener("click", e => copyClean(false, e.currentTarget));
+  $("#svgc-copy-code").addEventListener("click", e => copyClean(false, e.currentTarget));
+  $("#svgc-copy-uri").addEventListener("click", e => copyClean(true, e.currentTarget));
+  $("#svgc-copy-uri-right").addEventListener("click", e => copyClean(true, e.currentTarget));
+  $("#svgc-open-code").addEventListener("click", () => applyView("code"));
+
+  const gd = $("#cmp-guide-drawer"), gb = $("#svgc-guide-btn"), gc = $("#cmp-guide-close");
+  if (gd && gb) {
+    const setGuide = open => { gd.classList.toggle("is-open", open); gd.setAttribute("aria-hidden", String(!open)); gb.setAttribute("aria-expanded", String(open)); };
+    gb.addEventListener("click", () => setGuide(!gd.classList.contains("is-open")));
+    if (gc) gc.addEventListener("click", () => setGuide(false));
+    gd.addEventListener("click", e => { if (e.target === gd) setGuide(false); });
+  }
+
+  $("#svgc-z-out").addEventListener("click", () => { state.zoom = Math.max(50, state.zoom - 25); if (state.zoom <= 100) { state.panX = 0; state.panY = 0; } applyZoomPan(); });
+  $("#svgc-z-in").addEventListener("click", () => { state.zoom = Math.min(300, state.zoom + 25); applyZoomPan(); });
+  $("#svgc-z-fit").addEventListener("click", () => { state.zoom = 100; state.panX = 0; state.panY = 0; applyZoomPan(); fitFrame(); });
+  $("#svgc-expand-btn").addEventListener("click", e => { state.expanded = !state.expanded; e.currentTarget.setAttribute("aria-pressed", String(state.expanded)); e.currentTarget.textContent = state.expanded ? "Dock panels" : "Expand"; applyView(state.viewMode); });
+
+  const cFrame = $("#cmp-compare-frame");
+  let drag = false;
+  if (cFrame) {
+    const moveSplit = e => {
+      const r = cFrame.getBoundingClientRect();
+      if (r.width) { splitPct = Math.max(4, Math.min(96, ((e.clientX - r.left) / r.width) * 100)); updateSplitClip(); }
+    };
+    cFrame.addEventListener("pointerdown", e => {
+      drag = true;
+      try { cFrame.setPointerCapture(e.pointerId); } catch (_) {}
+      moveSplit(e);
+    });
+    cFrame.addEventListener("pointermove", e => { if (drag) moveSplit(e); });
+    cFrame.addEventListener("pointerup", () => { drag = false; });
+    cFrame.addEventListener("pointercancel", () => { drag = false; });
+  }
+}
+
+const CORE_STUDIO_IDS = new Set([
+  "csv-date", "csv-splitter", "contact-dedupe", "vcard",
+  "bookmark-cleaner", "bookmark-reading", "calendar-cleaner", "timetable-calendar",
+  "audio-chapters", "panorama", "video-safe-zone"
+]);
+
+async function buildCoreSample(id) {
+  if (id === "csv-date") {
+    return [new File(["date,event,city\n01/02/2024,Launch Day,Delhi\n03/04/2024,Team Review,Mumbai\n05/06/2024,Audit Check,Pune\n2024-09-15,Annual Summit,Jaipur"], "events-mixed-dates.csv", { type: "text/csv" })];
+  }
+  if (id === "csv-splitter") {
+    return [new File(["full_name,email,team\nAisha Rao,aisha@example.com,Design\nRavi Kumar,ravi@example.com,Engineering\nMeera Shah,meera@example.com,Marketing"], "team-directory.csv", { type: "text/csv" })];
+  }
+  if (id === "contact-dedupe") {
+    return [new File(["name,email,phone,city\nAisha Rao,aisha@example.com,9876543210,Delhi\nRavi Kumar,ravi@example.com,9876543211,Mumbai\nAisha R.,aisha@example.com,9876543210,Delhi\nMeera Shah,meera@example.com,9822334455,Pune\nRavi K.,ravi@example.com,9876543211,Mumbai"], "contacts-sample.csv", { type: "text/csv" })];
+  }
+  if (id === "vcard") {
+    const vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Aisha Rao\r\nTEL:+91 98765 43210\r\nEMAIL:aisha@example.com\r\nEND:VCARD\r\n" +
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Aisha R.\r\nTEL:+91 98765 43210\r\nEMAIL:aisha@example.com\r\nEND:VCARD\r\n" +
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ravi Kumar\r\nTEL:+91 98765 11122\r\nEMAIL:ravi@example.com\r\nEND:VCARD";
+    return [new File([vcf], "contacts-sample.vcf", { type: "text/vcard" })];
+  }
+  if (id === "bookmark-cleaner" || id === "bookmark-reading") {
+    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1><title>Bookmarks</title><h1>Bookmarks</h1><dl>` +
+      `<dt><a href="https://bench.progeni.live/tools/">Bench All Tools</a></dt>` +
+      `<dt><a href="https://bench.progeni.live/tools/?utm_source=demo#top">Bench All Tools (Duplicate Link)</a></dt>` +
+      `<dt><a href="https://bench.progeni.live/image/">Image Toolkit</a></dt>` +
+      `<dt><a href="https://bench.progeni.live/audio/">Audio Toolkit</a></dt></dl>`;
+    return [new File([html], "bookmarks-sample.html", { type: "text/html" })];
+  }
+  if (id === "calendar-cleaner") {
+    const ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Progeni//Demo//EN\r\n" +
+      "BEGIN:VEVENT\r\nSUMMARY:Weekly Design Review\r\nDTSTART:20261130T090000Z\r\nDTEND:20261130T100000Z\r\nEND:VEVENT\r\n" +
+      "BEGIN:VEVENT\r\nSUMMARY:Weekly Design Review\r\nDTSTART:20261130T090000Z\r\nDTEND:20261130T100000Z\r\nEND:VEVENT\r\n" +
+      "BEGIN:VEVENT\r\nSUMMARY:Sprint Planning\r\nDTSTART:20261202T140000Z\r\nDTEND:20261202T150000Z\r\nEND:VEVENT\r\nEND:VCALENDAR";
+    return [new File([ics], "calendar-sample.ics", { type: "text/calendar" })];
+  }
+  if (id === "timetable-calendar") {
+    return [new File(["day,start,end,title\nMonday,09:00,10:00,Design Workshop\nWednesday,11:30,12:30,Team Standup\nFriday,15:00,16:00,Demo Review"], "timetable-sample.csv", { type: "text/csv" })];
+  }
+  if (id === "panorama") {
+    const c = document.createElement("canvas");
+    c.width = 1800; c.height = 600;
+    const g = c.getContext("2d");
+    const gr = g.createLinearGradient(0, 0, 1800, 600);
+    gr.addColorStop(0, "#1d4ed8"); gr.addColorStop(0.5, "#60a5fa"); gr.addColorStop(1, "#f59e0b");
+    g.fillStyle = gr; g.fillRect(0, 0, 1800, 600);
+    g.fillStyle = "rgba(15,23,42,0.55)";
+    g.beginPath(); g.moveTo(0, 600); g.lineTo(0, 400); g.lineTo(420, 220); g.lineTo(900, 380); g.lineTo(1350, 180); g.lineTo(1800, 360); g.lineTo(1800, 600); g.fill();
+    g.fillStyle = "#ffffff"; g.font = "700 44px system-ui, sans-serif";
+    ["Slide 1 · Intro", "Slide 2 · Detail", "Slide 3 · CTA"].forEach((t, i) => g.fillText(t, 120 + i * 600, 120));
+    const b = await canvasBlob(c);
+    return [new File([b], "sample-panorama-1800x600.png", { type: "image/png" })];
+  }
+  if (id === "video-safe-zone") {
+    const c = document.createElement("canvas");
+    c.width = 720; c.height = 1280;
+    const g = c.getContext("2d");
+    const gr = g.createLinearGradient(0, 0, 0, 1280);
+    gr.addColorStop(0, "#173fbd"); gr.addColorStop(1, "#0f172a");
+    g.fillStyle = gr; g.fillRect(0, 0, 720, 1280);
+    g.fillStyle = "rgba(255,255,255,0.16)"; g.beginPath(); g.arc(360, 560, 180, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ffffff"; g.font = "700 46px system-ui, sans-serif"; g.textAlign = "center";
+    g.fillText("Sample Vertical Clip", 360, 560);
+    g.font = "500 24px system-ui, sans-serif"; g.fillStyle = "#bfdbfe";
+    g.fillText("Keep captions inside center zone", 360, 620);
+    const b = await canvasBlob(c);
+    return [new File([b], "sample-vertical-9x16.png", { type: "image/png" })];
+  }
+  return [];
+}
+
+function mountCoreStudioPro(tool, accept, multi) {
+  if (!app) return;
+  revokeResultURLs(app);
+  const id = tool.id;
+  const related = TOOLS.filter(t => t.id !== id && t.cat === tool.cat).slice(0, 6);
+  const faqList = (tool.faq && tool.faq.length) ? tool.faq : [];
+  const useCasesList = (tool.useCases && tool.useCases.length) ? tool.useCases : [];
+  const answerFirst = String(tool.whatItDoes || tool.desc || "").replace(/<[^>]*>/g, " ");
+  const answerMatch = answerFirst.match(/^.*?[.!?](?=\s|$)/);
+  const answerSentence = (answerMatch ? answerMatch[0] : answerFirst).trim();
+  const quickFacts = [
+    ["Cost", "Free · no account needed"],
+    ["Runs", "Entirely in your browser"],
+    ["Uploads", "No file uploads"],
+    ["Works on", "Modern desktop, tablet and mobile browsers"]
+  ];
+  if (useCasesList.length) quickFacts.push(["Best for", useCasesList[0]]);
+
+  document.title = `${tool.name}: Free Online, No Upload | ${SITE_NAME}`;
+  const canonicalEl = document.querySelector('link[rel="canonical"]');
+  if (canonicalEl) canonicalEl.href = `${SITE_URL}/tools/${id}/`;
+
+  const isChapters = id === "audio-chapters";
+  const isPano = id === "panorama";
+  const isSafeZone = id === "video-safe-zone";
+  const isDedupe = id === "contact-dedupe";
+
+  const controlsHtml = isChapters
+    ? `<div class="lbl-sec">
+        <div class="lbl-sec-head"><span class="lbl-sec-label">Chapter Timestamps</span><button type="button" class="lbl-link-btn" id="chap-sample">Try sample</button></div>
+        <textarea id="chap" class="core-textarea" rows="8" spellcheck="false" placeholder="00:00 Introduction&#10;02:15 Main Topic&#10;06:40 Key Insights&#10;11:20 Conclusion"></textarea>
+        <div class="core-meta-row"><span id="chap-count">0 lines</span><button type="button" class="lbl-link-btn" id="chap-clear">Clear text</button></div>
+        <div class="cmp-batch-btns"><button type="button" class="btn btn-sm" id="clean-chap">Clean Timestamps</button><button type="button" class="btn secondary btn-sm" id="dl-chap">Download .txt</button></div>
+      </div>`
+    : (isPano
+        ? `<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">Slide Count</span></div>
+            <label class="st-field pg-field"><span>Carousel tiles</span><select id="panoramaParts"><option value="2">2 slides</option><option value="3" selected>3 slides</option><option value="4">4 slides</option><option value="5">5 slides</option><option value="6">6 slides</option></select></label></div>`
+        : isSafeZone
+          ? `<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">Platform Preview</span></div>
+              <label class="st-field"><span>Overlay template</span><select id="platformSelect"><option value="tiktok" selected>TikTok UI (9:16)</option><option value="reels">Instagram Reels (9:16)</option><option value="shorts">YouTube Shorts (9:16)</option></select></label></div>`
+          : isDedupe
+            ? `<div class="lbl-sec"><div class="lbl-sec-head"><span class="lbl-sec-label">CSV Input Options</span><button type="button" class="lbl-link-btn" id="cd-sample">Try sample</button></div>
+                <details class="svgc-paste-box"><summary>Paste CSV rows manually</summary><textarea id="cd-paste" class="svgc-paste" rows="4" spellcheck="false" placeholder="name,email,phone&#10;Aisha Rao,aisha@example.com,9876543210"></textarea><div class="cmp-batch-btns"><button type="button" class="btn btn-xs" id="cd-use-paste">Process Pasted CSV</button></div></details></div>`
+            : "");
+
+  const dropSectionHtml = isChapters
+    ? ""
+    : `<div class="lbl-sec lbl-sec--last">
+        <div class="core-file-pill svgc-file-pill" id="core-file-pill" hidden>
+          <span class="svgc-file-dot" aria-hidden="true"></span>
+          <div style="flex:1;min-width:0">
+            <strong id="core-file-name">Loaded file</strong>
+            <small id="core-file-sub">Ready locally</small>
+          </div>
+          <button type="button" class="lbl-link-btn" id="core-change-file">Change</button>
+        </div>
+        <p class="lbl-note" id="core-status" style="margin:4px 0 0">Ready · Zero uploads</p>
+        <input id="file" type="file" ${multi ? "multiple" : ""} accept="${accept}" hidden>
+      </div>`;
+
+  const metaTips = {
+    "csv-date": ["Detects date formats", "Flags ambiguous dates", "Keeps all other columns"],
+    "csv-splitter": ["Splits by any delimiter", "Adds numbered columns", "Exports clean UTF-8 CSV"],
+    "contact-dedupe": ["Matches email & phone", "Keeps earliest contact", "Lists removed duplicates"],
+    "vcard": ["Finds same phone numbers", "Merge or keep separate", "Save merged or single .vcf"],
+    "bookmark-cleaner": ["Ignores www. & tracking tags", "Preserves folders & order", "Exports Netscape HTML"],
+    "bookmark-reading": ["Removes unsafe script links", "Creates offline HTML page", "Keeps clean clickable titles"],
+    "calendar-cleaner": ["Matches title & start/end time", "Keeps clean calendar settings", "Exports valid .ics file"],
+    "timetable-calendar": ["Builds 16-week recurring classes", "Supports day or pinned date", "Exports standard .ics file"],
+    "audio-chapters": ["Starts clean at 00:00:00", "Sorts timestamps in order", "Flags gaps & duplicates"],
+    "panorama": ["Slices balanced carousel tiles", "Instant PNG preview per slide", "Adjust 2–6 slides live"],
+    "video-safe-zone": ["Extracts first video frame", "Overlays 9:16 caption zones", "Download PNG guide overlay"]
+  }[id] || ["Processes locally", "Nothing uploaded", "Instant clean export"];
+
+  const specs = {
+    "timetable-calendar": {
+      title: "Expected CSV Columns",
+      items: [
+        "<b>Subject / Course:</b> Name of class or lecture",
+        "<b>Day or Date:</b> Day name (e.g. Mon) or YYYY-MM-DD",
+        "<b>Time range:</b> Start and end times (e.g. 09:00 - 10:30)",
+        "<b>Recurrence:</b> Builds 16-week repeating series (.ics)"
+      ]
+    },
+    "csv-date": {
+      title: "Date Conversion Formats",
+      items: [
+        "<b>ISO 8601:</b> <code>YYYY-MM-DD</code> standard",
+        "<b>US Standard:</b> <code>MM/DD/YYYY</code> format",
+        "<b>European Standard:</b> <code>DD/MM/YYYY</code> format",
+        "<b>Ambiguity:</b> Flags ambiguous dates before converting"
+      ]
+    },
+    "csv-splitter": {
+      title: "Splitting Guidelines",
+      items: [
+        "<b>Delimiters:</b> Space, comma, dash, slash, or custom",
+        "<b>Column expansion:</b> Creates numbered part columns",
+        "<b>Preservation:</b> Retains quoted text &amp; non-split columns",
+        "<b>Output:</b> Clean UTF-8 CSV ready for Excel/Sheets"
+      ]
+    },
+    "contact-dedupe": {
+      title: "Deduplication Rules",
+      items: [
+        "<b>Email match:</b> Case-insensitive email comparison",
+        "<b>Phone match:</b> Normalizes country codes and spaces",
+        "<b>Record retention:</b> Keeps earliest contact intact",
+        "<b>Audit:</b> Lists every removed duplicate row"
+      ]
+    },
+    "vcard": {
+      title: "vCard Capabilities",
+      items: [
+        "<b>Multi-file:</b> Select multiple .vcf cards to merge",
+        "<b>Duplicate review:</b> Groups shared phone numbers",
+        "<b>Single export:</b> Save individual cards as separate .vcf",
+        "<b>Standards:</b> Supports vCard 2.1, 3.0 and 4.0"
+      ]
+    },
+    "calendar-cleaner": {
+      title: "Calendar Cleanup",
+      items: [
+        "<b>Duplicate removal:</b> Matches summary &amp; start/end times",
+        "<b>Alarm sanitization:</b> Strips corrupted alarm triggers",
+        "<b>Standard export:</b> Emits valid RFC 5545 .ics calendars",
+        "<b>Compatibility:</b> Works with Google, Apple &amp; Outlook"
+      ]
+    },
+    "bookmark-cleaner": {
+      title: "Bookmark Sanitization",
+      items: [
+        "<b>Tracking removal:</b> Strips utm_*, fbclid, and gclid tags",
+        "<b>Hierarchy:</b> Preserves folders, titles, and dates",
+        "<b>Dead links:</b> Identifies broken and javascript: links",
+        "<b>Export:</b> Standard Netscape Bookmark HTML format"
+      ]
+    },
+    "bookmark-reading": {
+      title: "Reading List Specs",
+      items: [
+        "<b>Offline export:</b> Single HTML document for offline reading",
+        "<b>Sanitization:</b> Strips unsafe scripts &amp; trackers",
+        "<b>Organization:</b> Groups links cleanly by category",
+        "<b>Zero uploads:</b> Processed entirely in your browser"
+      ]
+    },
+    "panorama": {
+      title: "Carousel Specs",
+      items: [
+        "<b>Square tiles:</b> Slices into 1:1 Instagram carousel slides",
+        "<b>Tile range:</b> Select between 2 and 6 slides live",
+        "<b>Lossless:</b> High-resolution PNG output per tile",
+        "<b>Batch:</b> Download all slides or single tiles in order"
+      ]
+    },
+    "video-safe-zone": {
+      title: "Safe Zone Guidelines",
+      items: [
+        "<b>Mobile 9:16:</b> 1080×1920 &amp; 720×1280 vertical video",
+        "<b>Captions:</b> Keep text within central visible zone",
+        "<b>UI Avoidance:</b> Avoids TikTok/Reels buttons &amp; headers",
+        "<b>Overlay export:</b> Download transparent PNG guide"
+      ]
+    },
+    "audio-chapters": {
+      title: "Chapter Guidelines",
+      items: [
+        "<b>Format:</b> <code>00:00 Chapter Title</code> per line",
+        "<b>Start time:</b> Begins at 00:00 for YouTube &amp; Spotify",
+        "<b>Intervals:</b> Minimum 10-second gap recommended",
+        "<b>Export:</b> Clean, sorted plain text timestamp list"
+      ]
+    }
+  }[id] || {
+    title: "Tool Guidelines",
+    items: [
+      "<b>Zero server uploads:</b> 100% computed inside your browser",
+      "<b>Instant export:</b> Clean, standardized output files",
+      "<b>Full privacy:</b> Your data never leaves your device"
+    ]
+  };
+
+  app.innerHTML = `
+    <div class="studio lbl-studio cmp-studio core-studio">
+      <div class="lbl-topbar">
+        <div class="lbl-topbar-left">
+          <div class="lbl-brand-pill">
+            <span class="lbl-brand-title">${esc(tool.name)}</span>
+            <span class="lbl-brand-badge">Zero uploads</span>
+          </div>
+          <button type="button" class="btn secondary btn-sm" id="core-sample-top">Try sample</button>
+          <button type="button" class="btn secondary btn-sm" id="core-clear-top">Clear</button>
+        </div>
+        <div class="lbl-topbar-center">
+          <span class="lbl-sheet-pill" id="core-top-pill">${esc(tool.cat)} · Ready</span>
+        </div>
+        <div class="lbl-topbar-right">
+          <a class="btn secondary btn-sm wb-back-link" href="/">All tools</a>
+          <button type="button" class="btn secondary btn-sm" id="core-guide-btn" aria-expanded="false" aria-controls="cmp-guide-drawer">? Guide</button>
+          <button type="button" class="btn btn-sm" id="core-dl-top" disabled>Download Result</button>
+        </div>
+      </div>
+
+      <div class="lbl-studio-body">
+        <aside class="lbl-inspector">
+          <div class="lbl-inspector-head">
+            <span class="lbl-inspector-title">Inspector &amp; Rules</span>
+            <span class="lbl-inspector-badge">${esc(tool.cat)}</span>
+          </div>
+
+          <div class="lbl-drawer">
+            <section class="lbl-panel">
+              ${dropSectionHtml}
+              ${controlsHtml}
+              <div class="lbl-sec">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">${esc(specs.title)}</span></div>
+                <ul class="core-specs-list">
+                  ${specs.items.map(it => `<li>${it}</li>`).join("")}
+                </ul>
+              </div>
+              <div class="lbl-sec lbl-sec--last">
+                <div class="lbl-sec-head"><span class="lbl-sec-label">Processing Guarantees</span></div>
+                <ol class="core-rules-list">${metaTips.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+              </div>
+            </section>
+          </div>
+
+          <div class="lbl-inspector-foot"><span>${esc(tool.cat)}</span><span>·</span><span>100% client-side</span></div>
+        </aside>
+
+        <main class="lbl-stage">
+          <div class="lbl-stage-canvas-grid" id="cmp-canvas-grid">
+            <div class="studio-canvas-viewport cmp-viewport core-viewport toolbox" id="cmp-viewport">
+              <div class="cmp-empty-stage" id="core-empty-stage">
+                <button type="button" class="cmp-hero-drop drop" id="${isChapters ? "core-hero-sample" : "drop"}">
+                  <span class="cmp-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+                  <strong>${isChapters ? "Click to load sample chapters or paste timestamps on the left" : `Drop your file here or click to open`}</strong>
+                  <span class="cmp-hero-sub">${esc(tool.desc)} Everything stays locally in your browser.</span>
+                </button>
+                <div class="cmp-hero-samples" style="grid-template-columns:minmax(220px,340px);justify-content:center">
+                  <button type="button" class="cmp-sample-tile" id="core-sample-card">
+                    <svg viewBox="0 0 88 54" width="88" height="54" aria-hidden="true"><rect width="88" height="54" rx="6" fill="#eff6ff"/><rect x="12" y="10" width="64" height="8" rx="3" fill="#173fbd"/><rect x="12" y="24" width="52" height="6" rx="2" fill="#93c5fd"/><rect x="12" y="36" width="40" height="6" rx="2" fill="#cbd5e1"/></svg>
+                    <div><strong>Load Example File</strong><small>Test ${esc(tool.name)} in 1 click</small></div>
+                  </button>
+                </div>
+              </div>
+              ${isChapters ? `<div class="core-chap-stage" id="core-chap-stage" hidden><div class="chap-output-head" style="margin-bottom:10px"><strong>Cleaned Chapters</strong><span class="chap-status" id="chap-status" hidden></span></div><div id="chap-preview" class="notice chap-preview" style="display:none;"></div></div>` : ""}
+            </div>
+
+            <aside class="lbl-stage-right" id="cmp-stage-right" aria-label="Summary and quick guide">
+              <div class="lbl-closeup-card">
+                <div class="lbl-closeup-head">
+                  <strong>Output Summary</strong>
+                  <span class="cmp-saved-pill" id="core-sum-pill">Ready</span>
+                </div>
+                <div class="cmp-meter-card">
+                  <div class="cmp-bytes-row">
+                    <div><small>Input</small><strong id="core-in-label">${isChapters ? "Text Input" : "No file"}</strong></div>
+                    <div class="cmp-arrow" aria-hidden="true">→</div>
+                    <div><small>Result</small><strong id="core-out-label">Waiting</strong></div>
+                  </div>
+                </div>
+                <div class="lbl-closeup-foot">
+                  <span class="lbl-closeup-note">100% private in browser</span>
+                  <button type="button" class="btn btn-xs" id="core-dl-side" disabled>Download</button>
+                </div>
+              </div>
+
+              <div class="lbl-specs-card">
+                <div class="lbl-specs-head"><strong>Quick Key Points</strong><span class="lbl-out-tag">Local</span></div>
+                <div class="cmp-priv-grid">
+                  <div><span>Mode</span><b>Zero uploads</b></div>
+                  <div><span>Category</span><b>${esc(tool.cat)}</b></div>
+                  <div style="grid-column:1 / -1"><span>Features</span><b>${esc(metaTips.join(" · "))}</b></div>
+                </div>
+              </div>
+
+              <div class="lbl-merge-card">
+                <div class="lbl-closeup-head"><strong>Try With Sample Data</strong></div>
+                <button type="button" class="lbl-pack-btn" id="core-sample-side" style="width:100%"><strong>Run Sample Demo</strong><small>Preview real output cleanly without uploading your own file</small></button>
+              </div>
+            </aside>
+          </div>
+
+          <div class="lbl-stage-foot">
+            <div class="lbl-stage-tip"><strong>${esc(tool.name)}</strong> — ${esc(metaTips[0])} privately inside your browser.</div>
+            <div class="lbl-stage-foot-right"><div class="studio-meta" id="core-meta-foot">Ready · Zero uploads</div></div>
+          </div>
+        </main>
+      </div>
+
+      <div class="wb-guide-drawer" id="cmp-guide-drawer" role="dialog" aria-label="${esc(tool.name)} guide and FAQ" aria-hidden="true">
+        <div class="lbl-guide-panel wb-guide-panel">
+          <div class="lbl-guide-head"><strong>${esc(tool.name)} — Guide &amp; FAQ</strong><button type="button" class="st-icon-btn" id="cmp-guide-close" aria-label="Close guide">✕</button></div>
+          <div class="lbl-guide-body">
+            <aside class="quick-answer quick-answer--summary" id="quick-answer" aria-labelledby="quick-answer-title">
+              <div class="quick-answer-copy">
+                <h2 id="quick-answer-title">At a glance</h2>
+                <p class="answer-text"><strong>${esc(tool.name)}</strong> is a free ${esc(String(tool.cat).toLowerCase())} tool that runs in your browser. ${esc(answerSentence)}</p>
+              </div>
+              <dl class="key-facts">${quickFacts.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+            </aside>
+            <details class="tool-details" id="tool-details" open>
+              <summary>About this tool — how it works, limits &amp; FAQ</summary>
+              <div class="tool-details-body">
+                <h2>What it does</h2><p>${esc(tool.whatItDoes || tool.desc)}</p>
+                ${useCasesList.length ? `<h2>Common use cases</h2><ul>${useCasesList.map(u => `<li>${esc(u)}</li>`).join("")}</ul>` : ""}
+                <h2>How to use</h2><ol>${(tool.howToUse || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+                <h2>Limits &amp; considerations</h2><p>${esc(tool.limits || "Processes standard files client-side.")}</p>
+                ${faqList.length ? `<h2>Frequently asked questions</h2><div class="faq-list">${faqList.map(f => `<div class="faq-item"><strong>${esc(f.q)}</strong><p>${esc(f.a)}</p></div>`).join("")}</div>` : ""}
+                <h2>Related ${esc(tool.cat)} tools</h2><div class="tool-links">${related.map(t => `<a href="/tools/${t.id}/">${esc(t.name)}</a>`).join("")}</div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const root = app.querySelector(".core-studio");
+  if (typeof window !== "undefined" && window.ProWorkbench) {
+    window.ProWorkbench.enhanceSelects(root);
+  }
+
+  const syncDownloadButtons = () => {
+    const dlTarget = $("#dl, #dl-merge, #dl-overlay, #dl-all-tiles, #dl-chap");
+    const ready = Boolean(dlTarget && !dlTarget.disabled);
+    const dlTop = $("#core-dl-top"), dlSide = $("#core-dl-side");
+    if (dlTop) { dlTop.disabled = !ready; dlTop.onclick = ready ? () => dlTarget.click() : null; }
+    if (dlSide) { dlSide.disabled = !ready; dlSide.onclick = ready ? () => dlTarget.click() : null; }
+    const sp = $("#core-sum-pill"), outL = $("#core-out-label");
+    if (ready) {
+      if (sp) sp.textContent = "Ready ✓";
+      if (outL) outL.textContent = "Ready";
+    }
+  };
+
+  let activeFiles = null;
+  const runFiles = async files => {
+    if (!files || !files.length) return;
+    activeFiles = files;
+    const emp = $("#core-empty-stage"); if (emp) emp.hidden = true;
+    const old = $("#result"); if (old) { revokeResultURLs(old); old.remove(); }
+    const fp = $("#core-file-pill"), fn = $("#core-file-name"), fs = $("#core-file-sub"), inL = $("#core-in-label"), st = $("#core-status"), topP = $("#core-top-pill"), mf = $("#core-meta-foot");
+    if (fp) fp.hidden = false;
+    if (fn) fn.textContent = files[0].name;
+    if (fs) fs.textContent = `${fmtBytes(files[0].size)}${files.length > 1 ? ` · ${files.length} files` : ""}`;
+    if (inL) inL.textContent = fmtBytes(files[0].size);
+    if (st) st.textContent = `Loaded ${files[0].name}`;
+    if (topP) topP.textContent = files[0].name;
+    if (mf) mf.textContent = `${files[0].name} · ${fmtBytes(files[0].size)}`;
+
+    if (isDedupe) {
+      try {
+        contactDedupe(await readText(files[0]), resultBox());
+      } catch (err) {
+        resultBox().innerHTML = `<div class="error">${esc(err && err.message ? err.message : String(err))}</div>`;
+      }
+    } else {
+      await processTool(id, files);
+    }
+    const resEl = $("#result");
+    if (resEl && typeof window !== "undefined" && window.ProWorkbench) {
+      window.ProWorkbench.enhanceSelects(resEl);
+    }
+    syncDownloadButtons();
+    if (resEl) {
+      const mo = new MutationObserver(() => {
+        if (typeof window !== "undefined" && window.ProWorkbench) window.ProWorkbench.enhanceSelects(resEl);
+        syncDownloadButtons();
+      });
+      mo.observe(resEl, { childList: true, subtree: true });
+    }
+  };
+
+  if (!isChapters) {
+    bindPicker(files => runFiles(files));
+    const trigger = () => { const f = $("#file"); if (f) f.click(); };
+    if ($("#core-change-file")) $("#core-change-file").onclick = trigger;
+    if (isSafeZone && $("#platformSelect")) $("#platformSelect").onchange = () => { if (activeFiles) runFiles(activeFiles); };
+    if (isPano && $("#panoramaParts")) $("#panoramaParts").onchange = () => { if (activeFiles) runFiles(activeFiles); };
+    if (isDedupe && $("#cd-use-paste")) {
+      $("#cd-use-paste").onclick = () => {
+        const t = ($("#cd-paste") && $("#cd-paste").value) || "";
+        if (!t.trim()) return;
+        runFiles([new File([t], "pasted-contacts.csv", { type: "text/csv" })]);
+      };
+    }
+    if (isDedupe && $("#cd-sample")) $("#cd-sample").onclick = () => buildCoreSample(id).then(runFiles);
+    if ($("#core-clear-top")) $("#core-clear-top").onclick = () => {
+      activeFiles = null;
+      const old = $("#result"); if (old) { revokeResultURLs(old); old.remove(); }
+      const emp = $("#core-empty-stage"); if (emp) emp.hidden = false;
+      const fp = $("#core-file-pill"); if (fp) fp.hidden = true;
+      $("#core-in-label").textContent = "No file";
+      $("#core-out-label").textContent = "Waiting";
+      $("#core-sum-pill").textContent = "Ready";
+      $("#core-top-pill").textContent = `${tool.cat} · Ready`;
+      if ($("#core-status")) $("#core-status").textContent = "Ready · Zero uploads";
+      syncDownloadButtons();
+    };
+  } else {
+    const sampleCh = "00:00 Intro\n01:30 Setup & Tools\n04:15 Live Demo\n09:05 Key Takeaways\n12:00 Outro";
+    const updateChapters = () => {
+      const val = ($("#chap") && $("#chap").value) || "";
+      const lines = val.split(/\r?\n/).filter(l => l.trim() !== "").length;
+      if ($("#chap-count")) $("#chap-count").textContent = lines + (lines === 1 ? " line" : " lines");
+      const res = parseChapters(val);
+      const prev = $("#chap-preview"), stage = $("#core-chap-stage"), emp = $("#core-empty-stage"), status = $("#chap-status");
+      if (val.trim()) {
+        if (emp) emp.hidden = true;
+        if (stage) stage.hidden = false;
+        let html = "";
+        if (res.issues.length) html += '<ul class="chap-issues">' + res.issues.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul>";
+        if (res.entries.length) {
+          html += '<ol class="chap-rows">' + res.entries.map((e, i) => {
+            const gap = i === 0 ? "" : fmtTime(e.ts - res.entries[i - 1].ts);
+            return `<li class="chap-row"><span class="chap-time">${esc(fmtTime(e.ts))}</span><span class="chap-title">${esc(e.title)}</span>${gap ? `<span class="chap-gap">+${esc(gap)}</span>` : ""}</li>`;
+          }).join("") + "</ol>";
+        }
+        prev.innerHTML = html;
+        prev.style.display = "block";
+        if (status) { status.hidden = false; status.textContent = res.entries.length + " chapters · Ready ✓"; }
+        $("#core-in-label").textContent = lines + " lines";
+        $("#core-out-label").textContent = res.entries.length + " chapters";
+        $("#core-sum-pill").textContent = "Ready ✓";
+        syncDownloadButtons();
+      } else {
+        if (emp) emp.hidden = false;
+        if (stage) stage.hidden = true;
+        if (prev) prev.style.display = "none";
+      }
+    };
+    const loadChSample = () => { if ($("#chap")) { $("#chap").value = sampleCh; updateChapters(); } };
+    if ($("#chap")) $("#chap").addEventListener("input", updateChapters);
+    if ($("#clean-chap")) $("#clean-chap").onclick = updateChapters;
+    if ($("#dl-chap")) $("#dl-chap").onclick = () => { const c = parseChapters($("#chap").value); if (c.entries.length) textDownload(c.clean, "chapters.txt"); };
+    if ($("#chap-sample")) $("#chap-sample").onclick = loadChSample;
+    if ($("#chap-clear")) $("#chap-clear").onclick = () => { $("#chap").value = ""; updateChapters(); };
+    if ($("#core-clear-top")) $("#core-clear-top").onclick = () => { $("#chap").value = ""; updateChapters(); };
+  }
+
+  const runDemo = () => {
+    if (isChapters) { const c = $("#chap-sample"); if (c) c.click(); }
+    else buildCoreSample(id).then(runFiles);
+  };
+  ["#core-sample-top", "#core-sample-card", "#core-sample-side", "#core-hero-sample"].forEach(sel => {
+    const el = $(sel); if (el) el.onclick = runDemo;
+  });
+
+  root.querySelectorAll("[data-core-tab]").forEach(b => b.addEventListener("click", () => {
+    const t = b.dataset.coreTab;
+    root.querySelectorAll("[data-core-tab]").forEach(x => { x.classList.toggle("active", x === b); x.setAttribute("aria-selected", String(x === b)); });
+    root.querySelectorAll("[data-core-panel]").forEach(p => { p.hidden = p.dataset.corePanel !== t; });
+  }));
+
+  const gd = $("#cmp-guide-drawer"), gb = $("#core-guide-btn"), gc = $("#cmp-guide-close");
+  if (gd && gb) {
+    const setGuide = open => { gd.classList.toggle("is-open", open); gd.setAttribute("aria-hidden", String(!open)); gb.setAttribute("aria-expanded", String(open)); };
+    gb.addEventListener("click", () => setGuide(!gd.classList.contains("is-open")));
+    if (gc) gc.addEventListener("click", () => setGuide(false));
+    gd.addEventListener("click", e => { if (e.target === gd) setGuide(false); });
+  }
+}
+
 function toolPage(id) {
   const tool = TOOLS.find(x => x.id === id);
   if (!tool) { home(); return; }
+  setProToolShell(true, true, id !== "labels" && id !== "svg-cleaner" && !CORE_STUDIO_IDS.has(id));
+  if (id === "svg-cleaner") { mountSvgCleanerStudio(tool); return; }
 
   if (id === "pdf-page-manager") {
     const body = `
@@ -2283,7 +3417,7 @@ function toolPage(id) {
   if (["subtitle-speed", "subtitle-linefix"].includes(id)) accept = ".srt";
   if (["svg-cleaner"].includes(id)) accept = ".svg,image/svg+xml";
   if (id.startsWith("csv") || id === "contact-dedupe" || id === "labels" || id === "timetable-calendar") accept = ".csv,text/csv";
-  if (id === "vcard") accept = ".vcf,text/vcard";
+  if (id === "vcard") { accept = ".vcf,text/vcard"; multi = true; }
   if (["sticker-sheet", "print-layout", "ironon-sheet", "best-shot", "wallpaper", "tshirt-mirror"].includes(id)) { multi = true; accept = "image/*"; }
   if (id === "photo-timeline") { multi = true; accept = "image/*"; }
   if (id === "family-organizer") { multi = true; accept = "*/*"; }
@@ -2292,6 +3426,7 @@ function toolPage(id) {
   if (id === "silence-map") accept = "audio/*";
   if (id === "video-safe-zone") accept = "video/*,image/*";
   if (id === "video-thumbnails") accept = "video/*";
+  if (CORE_STUDIO_IDS.has(id)) { mountCoreStudioPro(tool, accept, multi); return; }
 
   let body = picker(multi, accept);
 
