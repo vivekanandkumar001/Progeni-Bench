@@ -1986,7 +1986,7 @@ function home() {
   }
 
   const trustHtml = [
-    { ico: benchIcon("lock"), title: "Local processing by default", body: "Most selected files stay in your browser. PDF Translator sends extracted text to DeepL, not the PDF itself." },
+    { ico: benchIcon("lock"), title: "Local processing by default", body: "Most selected files stay in your browser. PDF Translator sends extracted text to DeepL, not the PDF itself. Analytics is disclosed in Privacy." },
     { ico: benchIcon("zap"), title: "Instant, no waiting", body: "No queues, no render farms. Results appear as soon as you drop a file." },
     { ico: benchIcon("user-round-x"), title: "No account, ever", body: "No signup, no passwords, no subscriptions. Open a tool and get to work." },
     { ico: benchIcon("wrench"), title: `${TOOLS.length + 42 + 48} tools across three toolkits`, body: `${TOOLS.length} core utilities, 42 image tools, and 48 audio tools for crafters, creators and desk workers.` }
@@ -2031,12 +2031,12 @@ function home() {
     </section>
 
     <section class="privacy-band">
-      <h2>Local file processing, with an explicit translation exception</h2>
-      <p>Most ${esc(SITE_NAME)} tools process selected files locally in your browser. PDF Translator keeps PDF pages on your device but sends extracted text blocks to DeepL through a server-side function. Review that tool's privacy notice before using it.</p>
+      <h2>Local file processing, with clear exceptions and disclosure</h2>
+      <p>Most ${esc(SITE_NAME)} tools process selected files locally in your browser. PDF Translator keeps PDF pages on your device but sends extracted text blocks to DeepL through a server-side function. The site uses Microsoft Clarity for aggregate usage analytics. Review the <a href="/privacy/">Privacy Policy</a> before using sensitive files.</p>
       <div class="privacy-points">
         <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>Local by default.</b> Files stay on your device in most tools; PDF Translator sends extracted text to DeepL.</span></div>
         <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>No account required.</b> Immediate access — no signup, passwords or subscriptions.</span></div>
-        <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>No trackers.</b> No third-party analytics cookies or behavioural monitoring scripts.</span></div>
+        <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>Analytics disclosed.</b> Microsoft Clarity is used for aggregate usage insights; file contents stay local in most tools.</span></div>
       </div>
     </section>
 

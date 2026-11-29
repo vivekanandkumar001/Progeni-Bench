@@ -189,6 +189,6 @@ Regenerate vendor bundles with `npm run build:vendor`.
 
 - **100% Client-Side Processing** - Files never leave your browser
 - **Zero Server Uploads** - All computations happen locally via HTML5 APIs
-- **Zero Third-Party Tracking** - No remote analytics, tracking cookies, or tracking scripts
+- **Limited Analytics Disclosure** - Microsoft Clarity is used for aggregate heatmaps/session insights; see the Privacy Policy for details. Most tools process files locally and do not upload selected file contents.
 - **Strict CSP Headers** - Frame-ancestor and XSS protection enabled
 - **No Retention** - Image toolkit previews use temporary object URLs that are revoked on leave

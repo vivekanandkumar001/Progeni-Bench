@@ -465,6 +465,8 @@
       if (b) b.disabled = !has;
     });
     $("#st-hint").style.display = has ? "none" : "block";
+    const heroEl = $("#st-empty-hero");
+    if (heroEl) heroEl.hidden = has;
     $("#st-cutcolor").disabled = state.opts.cut === "off";
     const pagesBtns = ["#st-png-all", "#st-svg-all"];
     pagesBtns.forEach(s => { const b = $(s); if (b) b.hidden = L.pages < 2; });
@@ -719,7 +721,20 @@
     });
     $("#st-reg").onchange = () => { state.opts.reg = $("#st-reg").checked; commit(); schedule(); };
 
-    $("#st-add").onclick = () => { const f = $("#file"); if (f) f.click(); };
+    const pickFile = () => { const f = $("#file"); if (f) f.click(); };
+    $("#st-add").onclick = pickFile;
+    const heroBrowse = $("#st-hero-browse");
+    if (heroBrowse) heroBrowse.onclick = pickFile;
+    const heroSample = $("#st-hero-sample");
+    if (heroSample) heroSample.onclick = () => loadSampleStickers();
+    const hero = $("#st-empty-hero");
+    if (hero) {
+      hero.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+      hero.addEventListener("drop", e => {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+      });
+    }
     $("#st-clear").onclick = () => {
       if (!state.items.length) return;
       state.items = [];
@@ -1150,6 +1165,25 @@ ${body.join("\n")}
     });
   }
 
+  function loadSampleStickers() {
+    const samples = [
+      {
+        name: "sticker-star.svg",
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="starg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><polygon points="100,10 128,68 190,78 145,122 156,184 100,154 44,184 55,122 10,78 72,68" fill="url(#starg)" stroke="#d97706" stroke-width="4"/><circle cx="100" cy="100" r="32" fill="#ffffff"/><text x="100" y="108" font-family="sans-serif" font-size="24" font-weight="900" fill="#d97706" text-anchor="middle">★</text></svg>'
+      },
+      {
+        name: "sticker-coffee.svg",
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="#3b82f6"/><rect x="58" y="72" width="68" height="64" rx="14" fill="#ffffff"/><path d="M 126 84 C 146 84, 146 112, 126 112" stroke="#ffffff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M 72 54 Q 78 44 72 36" stroke="#93c5fd" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M 92 54 Q 98 44 92 36" stroke="#93c5fd" stroke-width="6" fill="none" stroke-linecap="round"/></svg>'
+      },
+      {
+        name: "sticker-heart.svg",
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="heartg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ec4899"/><stop offset="100%" stop-color="#db2777"/></linearGradient></defs><path d="M 100 172 C 20 110, 10 38, 62 30 C 86 26, 96 50, 100 62 C 104 50, 114 26, 138 30 C 190 38, 180 110, 100 172 Z" fill="url(#heartg)" stroke="#be185d" stroke-width="4"/><circle cx="75" cy="56" r="10" fill="#ffffff" opacity="0.6"/></svg>'
+      }
+    ];
+    const files = samples.map(s => new File([s.svg], s.name, { type: "image/svg+xml" }));
+    addFiles(files);
+  }
+
   function enhanceSelects(scope) {
     if (!scope || !scope.querySelectorAll) return;
     scope.querySelectorAll(".st-field select").forEach((native) => {
@@ -1371,6 +1405,17 @@ ${body.join("\n")}
         <div class="studio-canvas-viewport" id="st-viewport">
           <div class="studio-canvas-wrap"><canvas id="st-canvas" aria-label="Sticker sheet preview" role="img"></canvas></div>
           <div class="st-3d-hint" hidden id="st-3d-hint">Drag to tilt · scroll to rotate · double-click to reset</div>
+          <div class="st-empty-hero" id="st-empty-hero">
+            <div class="st-empty-card">
+              <div class="st-empty-icon" aria-hidden="true">🏷️</div>
+              <h3 class="st-empty-title">Drop sticker images here</h3>
+              <p class="st-empty-sub">PNG, JPG, SVG, WebP with transparency · 300 DPI print ready</p>
+              <div class="st-empty-actions">
+                <button type="button" class="st-hero-btn st-hero-btn--primary" id="st-hero-browse">Browse Images</button>
+                <button type="button" class="st-hero-btn st-hero-btn--sample" id="st-hero-sample">✨ Try 3 Sample Stickers</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="studio-side">
           <div class="studio-pages" id="st-pages"></div>

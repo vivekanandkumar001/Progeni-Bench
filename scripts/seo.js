@@ -88,6 +88,7 @@ function organizationNode() {
       height: 512
     },
     brand: { '@type': 'Brand', name: SITE_NAME },
+    sameAs: [PARENT_URL],
     contactPoint: [{
       '@type': 'ContactPoint',
       contactType: 'customer support',
@@ -106,7 +107,12 @@ function websiteNode() {
     url: `${SITE_URL}/`,
     inLanguage: LOCALE,
     description: TAGLINE,
-    publisher: { '@id': orgId() }
+    publisher: { '@id': orgId() },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${SITE_URL}/?q={search_term_string}`,
+      'query-input': 'required name=search_term_string'
+    }
   };
 }
 

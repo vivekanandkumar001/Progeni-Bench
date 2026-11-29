@@ -4827,3 +4827,106 @@
   .pro-workbench .cmp-studio .cmp-race-row { padding: 4px 8px; }
   .pro-workbench .cmp-studio .lbl-pack-btn { padding: 5px 8px; }
 }
+
+/* =========================================================
+   Sticker Studio SXO Empty State Hero Card
+   ========================================================= */
+.pro-workbench .sticker-studio .studio-canvas-viewport {
+  position: relative;
+}
+
+.pro-workbench .sticker-studio .st-empty-hero {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(248, 250, 252, 0.82);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 12;
+  pointer-events: auto;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.pro-workbench .sticker-studio .st-empty-hero[hidden] {
+  display: none !important;
+}
+
+.pro-workbench .sticker-studio .st-empty-card {
+  max-width: 440px;
+  width: 100%;
+  background: #ffffff;
+  border: 2px dashed #93c5fd;
+  border-radius: 18px;
+  padding: 34px 28px;
+  text-align: center;
+  box-shadow: 0 16px 36px -10px rgba(30, 58, 138, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.pro-workbench .sticker-studio .st-empty-icon {
+  font-size: 38px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.pro-workbench .sticker-studio .st-empty-title {
+  margin: 0 0 8px;
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pro-workbench .sticker-studio .st-empty-sub {
+  margin: 0 0 22px;
+  font-size: 0.86rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.pro-workbench .sticker-studio .st-empty-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.pro-workbench .sticker-studio .st-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+
+.pro-workbench .sticker-studio .st-hero-btn--primary {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.pro-workbench .sticker-studio .st-hero-btn--primary:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+}
+
+.pro-workbench .sticker-studio .st-hero-btn--sample {
+  background: #f1f5f9;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.pro-workbench .sticker-studio .st-hero-btn--sample:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  transform: translateY(-1px);
+}

@@ -390,6 +390,7 @@ const faviconIco = encodeIco([
 fs.writeFileSync(path.join(distDir, 'favicon.ico'), faviconIco);
 
 function getToolTitle(tool) {
+  if (tool.seoTitle && tool.seoTitle.length <= 60) return tool.seoTitle;
   let title = `${tool.name}: Free Online, No Upload | ${SITE_NAME}`;
   if (title.length > 60) title = `${tool.name}: Free Online Tool | ${SITE_NAME}`;
   if (title.length > 60) title = `${tool.name}: Free Online | ${SITE_NAME}`;
@@ -625,7 +626,7 @@ function generateHomePageHtml() {
     },
     {
       q: `Are my files uploaded when I use a tool?`,
-      a: `Most tools process files locally without uploading them. PDF Translator keeps PDF pages in your browser but sends extracted text to DeepL for translation.`
+      a: `Most tools process files locally without uploading them. PDF Translator keeps PDF pages in your browser but sends extracted text to DeepL for translation. The site uses Microsoft Clarity for aggregate usage analytics, disclosed in the Privacy Policy.`
     },
     {
       q: `Do I need an account or subscription?`,
@@ -685,7 +686,7 @@ function generateHomePageHtml() {
   }).join("");
 
   const trustHtml = [
-    { ico: icons.svgIcon("lock"), title: "Local processing by default", body: "Most selected files stay in your browser. PDF Translator sends extracted text to DeepL, not the PDF itself." },
+    { ico: icons.svgIcon("lock"), title: "Local processing by default", body: "Most selected files stay in your browser. PDF Translator sends extracted text to DeepL, not the PDF itself. Analytics is disclosed in Privacy." },
     { ico: icons.svgIcon("zap"), title: "Instant, no waiting", body: "No queues, no render farms. Results appear as soon as you drop a file." },
     { ico: icons.svgIcon("user-round-x"), title: "No account, ever", body: "No signup, no passwords, no subscriptions. Open a tool and get to work." },
     { ico: icons.svgIcon("wrench"), title: `${totalPublicTools} tools across three toolkits`, body: `${publicToolCounts.core} core utilities, ${publicToolCounts.image} image tools, and ${publicToolCounts.audio} audio tools for crafters, creators and desk workers.` }
@@ -744,13 +745,14 @@ function generateHomePageHtml() {
 
   const homeAnswer = seo.quickAnswerHtml({
     className: 'home-answer',
-    answerHtml: `<strong>${seo.esc(SITE_NAME)}</strong> is a free suite of ${totalTools} browser-based file, image and audio tools. Most tools process selected files locally in your browser; PDF Translator keeps the PDF on your device and sends only extracted text to DeepL.`,
+    answerHtml: `<strong>${seo.esc(SITE_NAME)}</strong> is a free suite of ${totalTools} browser-based file, image and audio tools. Most tools process selected files locally in your browser; PDF Translator keeps the PDF on your device and sends only extracted text to DeepL. The site uses Microsoft Clarity for aggregate usage analytics as disclosed in the <a href="/privacy/">Privacy Policy</a>.`,
     facts: seo.keyFacts([
       ['Core tools', String(publicToolCounts.core)],
       ['Image tools', String(publicToolCounts.image)],
       ['Audio tools', String(publicToolCounts.audio)],
       ['Account', 'Not required'],
       ['Uploads', 'None for most tools'],
+      ['Analytics', 'Microsoft Clarity, disclosed'],
       ['Price', 'Free']
     ])
   });
@@ -871,12 +873,12 @@ ${siteHeader({ active: 'home' })}
   </section>
 
   <section class="privacy-band">
-    <h2>Local file processing, with an explicit translation exception</h2>
-    <p>Most ${SITE_NAME} tools process selected files locally in your browser. PDF Translator keeps PDF pages on your device but sends extracted text blocks to DeepL through a server-side function. Review the tool's privacy notice before using it. Some tools download processing-engine assets before processing.</p>
+    <h2>Local file processing, with clear exceptions and disclosure</h2>
+    <p>Most ${SITE_NAME} tools process selected files locally in your browser. PDF Translator keeps PDF pages on your device but sends extracted text blocks to DeepL through a server-side function. The site uses Microsoft Clarity for aggregate usage analytics. Review the <a href="/privacy/">Privacy Policy</a> before using sensitive files.</p>
     <div class="privacy-points">
       <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>Local by default.</b> Files stay on your device in most tools; PDF Translator sends extracted text to DeepL.</span></div>
       <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>No account required.</b> Immediate access — no signup, passwords or subscriptions.</span></div>
-      <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>No trackers.</b> No third-party analytics cookies or behavioural monitoring scripts.</span></div>
+      <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>Analytics disclosed.</b> Microsoft Clarity is used for aggregate usage insights; file contents stay local in most tools.</span></div>
     </div>
   </section>
 
@@ -909,20 +911,28 @@ ${siteFooter()}
 function generateStaticPageHtml(pageId, title, desc, h1, bodyContent) {
   const canonicalUrl = `${SITE_URL}/${pageId}/`;
 
-  const schema = seo.graph([
+  const schemaNodes = [
     seo.organizationNode(),
     seo.websiteNode(),
     seo.webPageNode({
       url: canonicalUrl,
       name: title,
       description: desc,
-      withSpeakable: false
+      withSpeakable: pageId !== "privacy"
     }),
     seo.breadcrumbList([
       { name: 'Home', url: `${SITE_URL}/` },
       { name: h1, url: canonicalUrl }
     ])
-  ]);
+  ];
+  if (pageId === "privacy") {
+    schemaNodes.push(seo.faqPageNode([
+      { q: `Does ${SITE_NAME} upload my files?`, a: `Most tools process selected files locally in your browser. PDF Translator is the exception: it sends extracted text, not the PDF file, to DeepL for translation.` },
+      { q: "Why is Microsoft Clarity used?", a: "Clarity helps us understand aggregate usage patterns and improve usability and performance. It is not used to upload your selected file contents." },
+      { q: "Do I need an account?", a: `No. ${SITE_NAME} tools are available without signup or subscription.` }
+    ]));
+  }
+  const schema = seo.graph(schemaNodes);
 
   return `<!doctype html>
 <html lang="${LOCALE}">
@@ -1110,6 +1120,17 @@ if (!fs.existsSync(path.join(distDir, 'about'))) fs.mkdirSync(path.join(distDir,
 fs.writeFileSync(path.join(distDir, 'about', 'index.html'), aboutHtml, 'utf8');
 
 const privacyContent = `
+  ${seo.quickAnswerHtml({
+    title: 'Quick answer',
+    answerHtml: `<strong>${seo.esc(SITE_NAME)}</strong> processes selected files locally in your browser by default. PDF Translator is the explicit exception: it keeps the PDF local but sends extracted text to DeepL for translation. The site also uses Microsoft Clarity for aggregate usage analytics, as described below.`,
+    facts: seo.keyFacts([
+      ['Default processing', 'Local in your browser'],
+      ['File uploads to Bench', 'No, for normal tool file contents'],
+      ['Translation exception', 'PDF Translator sends extracted text to DeepL'],
+      ['Analytics', 'Microsoft Clarity aggregate usage analytics'],
+      ['Account required', 'No']
+    ])
+  })}
   <section class="static-card">
     <span class="static-card-num" aria-hidden="true">01</span>
     <h2>1. Local Processing and the Translation Exception</h2>
@@ -1128,11 +1149,21 @@ const privacyContent = `
   </section>
   <section class="static-card">
     <span class="static-card-num" aria-hidden="true">02</span>
-    <h2>2. Zero Third-Party Tracking</h2>
-    <p>${SITE_NAME} does not embed third-party advertising tracking scripts or behavioral profilers. Most utilities function locally once loaded; PDF Translator needs an internet connection for DeepL translation and OCR language-data downloads.</p>
+    <h2>2. Analytics and Third-Party Services</h2>
+    <p>${SITE_NAME} uses <strong>Microsoft Clarity</strong> for aggregate website usage analytics, such as page interaction insights and session diagnostics. Clarity may collect usage data through scripts/cookies/telemetry as described by Microsoft. This is separate from tool file processing: selected file contents are still processed locally in most tools and are not uploaded to Bench.</p>
+    <p>We do not embed third-party advertising networks for behavioral ad targeting. Some tools may download required technical assets from trusted hosts (for example, OCR language data or processing engines) to function; those requests are for application assets, not your selected file contents.</p>
+  </section>
+  <section class="static-card">
+    <span class="static-card-num" aria-hidden="true">03</span>
+    <h2>3. Privacy questions</h2>
+    <div class="faq-list">
+      <div class="faq-item"><strong>Does ${SITE_NAME} upload my files?</strong><p>Most tools process selected files locally in your browser. PDF Translator is the exception: it sends extracted text, not the PDF file, to DeepL for translation.</p></div>
+      <div class="faq-item"><strong>Why is Microsoft Clarity used?</strong><p>Clarity helps us understand aggregate usage patterns and improve usability and performance. It is not used to upload your selected file contents.</p></div>
+      <div class="faq-item"><strong>Do I need an account?</strong><p>No. ${SITE_NAME} tools are available without signup or subscription.</p></div>
+    </div>
   </section>
 `;
-const privacyHtml = generateStaticPageHtml('privacy', `Privacy Policy: ${SITE_NAME} Local Processing`, `Read how ${SITE_NAME} processes files locally by default and sends extracted text to DeepL only when PDF Translator is used.`, `Privacy Policy`, privacyContent);
+const privacyHtml = generateStaticPageHtml('privacy', `Privacy Policy: ${SITE_NAME} Local Processing`, `Read how ${SITE_NAME} processes files locally by default, handles PDF Translator text, and uses Microsoft Clarity analytics with disclosure.`, `Privacy Policy`, privacyContent);
 if (!fs.existsSync(path.join(distDir, 'privacy'))) fs.mkdirSync(path.join(distDir, 'privacy'), { recursive: true });
 fs.writeFileSync(path.join(distDir, 'privacy', 'index.html'), privacyHtml, 'utf8');
 

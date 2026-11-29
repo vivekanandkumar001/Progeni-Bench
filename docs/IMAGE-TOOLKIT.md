@@ -404,9 +404,10 @@ produce correct output; only the selectors were wrong.
   reserved names, so exported names cannot escape the download directory.
 - **No SSRF surface.** No tool fetches remote URLs. `url-inspector` is
   intentionally unavailable precisely to avoid an SSRF/CORS surface.
-- **No secret or log leakage.** No analytics, no remote logging, no API keys in
-  the client. Errors render as user-facing text only. `connect-src 'self'`
-  keeps any accidental fetch same-origin.
+- **No secret or log leakage.** No remote logging and no API keys in the client.
+  Errors render as user-facing text only. The site may use Microsoft Clarity for
+  aggregate usage analytics as disclosed in the Privacy Policy; image file
+  contents remain processed locally in the browser.
 - **No retention.** Files are processed in memory and turned into object URLs;
   `unmount()` / `leaveImageToolkit()` revoke preview object URLs when the
   visitor leaves a tool. Nothing is stored.
