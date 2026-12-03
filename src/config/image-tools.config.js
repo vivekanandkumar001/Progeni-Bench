@@ -1113,7 +1113,7 @@
     name: "Scan Cleanup & Deskew",
     category: "documents",
     handler: "scanCleanup",
-    status: "experimental",
+    status: "implemented",
     summary: "Convert phone photos of documents into cleaner grayscale or binarised pages and correct a manually measured tilt.",
     keywords: ["scan cleanup", "deskew scan", "binarize document", "document scanner", "white background scan"],
     options: SCAN_OPTIONS,
@@ -1539,7 +1539,7 @@
     name: "Corruption Recovery (Best Effort)",
     category: "diagnostics",
     handler: "recover",
-    status: "experimental",
+    status: "implemented",
     summary: "Attempt a best-effort decode and re-encode of a damaged image, with an honest report when recovery is impossible.",
     keywords: ["repair corrupt image", "recover damaged jpg", "image recovery", "corrupt png", "best effort repair"],
     options: [
@@ -1565,7 +1565,7 @@
     name: "Photo & Signature Composition",
     category: "resize",
     handler: "composePhotoSignature",
-    status: "experimental",
+    status: "implemented",
     summary: "Combine an application photo and a signature into one canvas with a configurable layout and export size.",
     keywords: ["photo signature combine", "application photo signature", "merge photo and signature", "signature composition"],
     options: [

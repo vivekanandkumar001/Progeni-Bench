@@ -695,7 +695,7 @@
     category: "edit",
     handler: "pitch",
     engine: "ffmpeg",
-    status: "experimental",
+    status: "implemented",
     summary: "Shift the pitch up or down. Speakers' pitch can be raised or lowered for anonymity or effects.",
     description:
       "Shifts pitch by resampling and compensating with time-stretch so the duration stays similar. " +
@@ -833,7 +833,7 @@
     category: "clean",
     handler: "denoise",
     engine: "ffmpeg",
-    status: "experimental",
+    status: "implemented",
     summary: "Reduce steady background noise (hiss, hum, air conditioning) with a real FFT denoiser.",
     description:
       "Runs a genuine spectral-subtraction denoiser (FFmpeg's afftdn) with an adjustable noise floor. " +
@@ -862,7 +862,7 @@
     category: "clean",
     handler: "voiceEnhance",
     engine: "ffmpeg",
-    status: "experimental",
+    status: "implemented",
     summary: "Brighten and control speech with a high-pass, EQ and gentle compression chain.",
     description:
       "Applies a speech-tuned chain: high-pass to remove rumble, a presence boost, gentle dynamic compression " +
@@ -1153,7 +1153,7 @@
     category: "music",
     handler: "bpm",
     engine: "web-audio",
-    status: "experimental",
+    status: "implemented",
     summary: "Estimate the tempo (BPM) of a track and suggest a likely musical key from its spectrum.",
     description:
       "Estimates tempo from onset energy and suggests a key from chroma-like spectral energy. " +
@@ -1252,7 +1252,7 @@
     category: "metadata",
     handler: "id3Edit",
     engine: "ffmpeg",
-    status: "experimental",
+    status: "implemented",
     summary: "View and rewrite common ID3/tag fields (title, artist, album, genre) and export a new copy.",
     description:
       "Copies the audio stream and writes updated metadata using FFmpeg, so the audio content is preserved. " +

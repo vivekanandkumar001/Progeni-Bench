@@ -76,7 +76,7 @@ The `dist/` folder contains everything needed for static production hosting:
 - **_headers** (`public/_headers`) - Strict Content-Security-Policy & security headers
 - **_redirects** (`public/_redirects`) - Host canonicalization & 404 fallback rules
 - **manifest.webmanifest** - PWA configuration
-- **sitemap.xml** - 123 crawlable URLs for `bench.progeni.live` (5 static pages + 32 core tools + 3 hubs + 2 studios + 39 image tools + 43 audio tools; experimental pages are `noindex` and excluded)
+- **sitemap.xml** - 131 crawlable URLs for `bench.progeni.live` (5 static pages + 32 core tools + 3 hubs + 2 studios + 39 image tools + 43 audio tools; experimental pages are `noindex` and excluded when marked experimental)
 - **robots.txt** - Crawler directives, including explicit allowances for search and AI answer engines
 - **llms.txt / llms-full.txt** - Short and full machine-readable references for generative and answer engines
 - **docs/SEO-GEO-AEO.md** - How metadata, structured data, answer blocks and AI discovery fit together
