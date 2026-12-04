@@ -283,7 +283,7 @@
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  color: #64748b;
+  color: #475569;
   transition: transform .18s ease, color .18s ease;
 }
 
@@ -377,7 +377,7 @@
 .pro-tool-page .st-select-option-meta {
   font-size: 11.5px;
   font-weight: 500;
-  color: #64748b;
+  color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -706,7 +706,7 @@
 }
 
 /* =========================================================
-   Label Studio — refined pro workspace
+   Label Studio â€” refined pro workspace
    ========================================================= */
 .pro-tool-page .lbl-studio {
   display: grid;
@@ -778,7 +778,7 @@
   margin-left: auto;
   font-size: 11.5px;
   font-weight: 500;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-tool-page .lbl-color-pill:hover {
@@ -875,7 +875,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  color: #64748b;
+  color: #475569;
   transition: transform .18s ease, color .18s ease;
 }
 
@@ -1049,7 +1049,7 @@
   background: #f8fafc;
   font-size: 12px;
   font-weight: 650;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-tool-page .lbl-studio .lbl-mini input {
@@ -1086,7 +1086,7 @@
 }
 
 .pro-tool-page .lbl-studio .lbl-del {
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .pro-tool-page .lbl-studio .lbl-del:hover:not(:disabled) {
@@ -1486,7 +1486,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #64748b;
+  color: #475569;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1764,7 +1764,7 @@
 
 .pro-workbench .lbl-fempty {
   font-size: 11px;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .pro-workbench .lbl-pill-edit {
@@ -1810,7 +1810,7 @@
   background: #ffffff;
   font-size: 11px;
   font-weight: 650;
-  color: #64748b;
+  color: #475569;
   flex: none;
 }
 
@@ -1978,7 +1978,7 @@
   height: 36px;
   display: grid;
   place-items: center;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .lbl-tpl-card.active .lbl-tpl-thumb {
@@ -2027,7 +2027,7 @@
 
 .pro-workbench .lbl-tpl-info small {
   font-size: 10.5px;
-  color: #64748b;
+  color: #475569;
   line-height: 1.25;
 }
 
@@ -2058,7 +2058,7 @@
 
 .pro-workbench .lbl-drop-dock .drop span {
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .lbl-data-stats {
@@ -2070,7 +2070,7 @@
 .pro-workbench .lbl-print-note {
   margin: 4px 0 0;
   font-size: 11.5px;
-  color: #64748b;
+  color: #475569;
   line-height: 1.45;
 }
 
@@ -2216,7 +2216,7 @@
 
 .pro-workbench .lbl-closeup-note {
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
   line-height: 1.3;
 }
 
@@ -2273,7 +2273,7 @@
 
 .pro-workbench .lbl-pack-btn small {
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .lbl-fill-row {
@@ -2359,7 +2359,7 @@
 
 .pro-workbench .lbl-qtext small {
   font-size: 10.5px;
-  color: #64748b;
+  color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2367,7 +2367,7 @@
 
 .pro-workbench .lbl-qmore {
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
   text-align: center;
   padding-top: 2px;
 }
@@ -2389,7 +2389,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .lbl-specs-grid strong {
@@ -2417,7 +2417,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .lbl-nudge-ctrl {
@@ -2483,7 +2483,7 @@
   gap: 6px;
   flex-wrap: wrap;
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .lbl-stage #lb-canvas {
@@ -2858,7 +2858,7 @@
   align-items: center;
 }
 
-/* Slide-over Guide Drawer — stays in layout off-canvas so Playwright SEO checks pass */
+/* Slide-over Guide Drawer â€” stays in layout off-canvas so Playwright SEO checks pass */
 .pro-workbench .wb-guide-drawer {
   position: fixed;
   inset: 0;
@@ -2975,7 +2975,7 @@
   font-weight: 750;
   letter-spacing: .05em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench-tool .itk-controls .step-no,
@@ -3245,7 +3245,7 @@
 .pro-workbench-tool .wb-three-col .pat-advanced>summary small,
 .pro-workbench-tool .wb-three-col .shs-advanced>summary small,
 .pro-workbench-tool .wb-three-col .st-advanced>summary small {
-  color: #64748b;
+  color: #475569;
   font-size: 11px;
   font-weight: 500;
 }
@@ -3707,7 +3707,7 @@
 
 .pro-workbench .cmp-studio .cmp-hero-drop .cmp-hero-sub {
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
   max-width: 430px;
 }
 
@@ -3744,7 +3744,7 @@
 
 .pro-workbench .cmp-studio .cmp-sample-tile small {
   font-size: 10.5px;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .cmp-studio .cmp-batch-stage {
@@ -3787,7 +3787,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .cmp-studio .cmp-bytes-row strong {
@@ -4169,7 +4169,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .cmp-studio .cmp-priv-grid b {
@@ -4717,7 +4717,7 @@
   align-items: center;
   margin-top: 4px;
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
 }
 
 .pro-workbench .core-studio .core-rules-list {
@@ -4881,7 +4881,7 @@
 .pro-workbench .sticker-studio .st-empty-sub {
   margin: 0 0 22px;
   font-size: 0.86rem;
-  color: #64748b;
+  color: #475569;
   line-height: 1.45;
 }
 

@@ -1273,15 +1273,28 @@ fs.writeFileSync(path.join(distDir, 'search-index.json'), JSON.stringify(searchI
 console.log(`Generated search-index.json (${searchIndexEntries.length} tools).`);
 
 // 8. Copy runtime modules, styles, and public static files into dist/
+const esbuild = require('esbuild');
+const minifyAsset = (src, dest) => {
+  const ext = path.extname(src).toLowerCase();
+  const code = fs.readFileSync(src, 'utf8');
+  const base=path.basename(src).toLowerCase();
+  if ((ext === '.css' || ext === '.js') && base !== 'seo-copy.js') {
+    try {
+      const out = esbuild.transformSync(code, { loader: ext === '.css' ? 'css' : 'js', minify: true, legalComments: 'none', target: ext === '.css' ? ['chrome100','edge100','firefox100','safari15'] : ['es2020'] });
+      fs.writeFileSync(dest, out.code, 'utf8');
+      return;
+    } catch (e) { console.warn('Minify skipped for', src, e.message); }
+  }
+  fs.copyFileSync(src, dest);
+};
+
 const srcSubdirs = ['config', 'core', 'styles', 'toolkits', 'studios'];
 srcSubdirs.forEach(sub => {
   const folder = path.join(srcDir, sub);
   if (!fs.existsSync(folder)) return;
   fs.readdirSync(folder).forEach(f => {
     const src = path.join(folder, f);
-    if (fs.statSync(src).isFile()) {
-      fs.copyFileSync(src, path.join(distDir, f));
-    }
+    if (fs.statSync(src).isFile()) minifyAsset(src, path.join(distDir, f));
   });
 });
 
@@ -1304,7 +1317,7 @@ publicFilesToCopy.forEach(f => {
 // overwrite the generated meta description and SEO body with registry defaults.
 const seoCopySource = path.join(baseDir, 'scripts', 'seo-copy.js');
 if (fs.existsSync(seoCopySource)) {
-  fs.copyFileSync(seoCopySource, path.join(distDir, 'seo-copy.js'));
+  minifyAsset(seoCopySource, path.join(distDir, 'seo-copy.js'));
 }
 
 // Copy same-origin vendor bundles used lazily by image-toolkit.js and the

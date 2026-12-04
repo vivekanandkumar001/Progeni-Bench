@@ -1,6 +1,6 @@
 /* =========================================================
-   Progeni Bench â€” Light corporate theme
-   Neutral grays Â· navy/blue accent Â· dense, understated
+   Progeni Bench Ã¢â‚¬â€ Light corporate theme
+   Neutral grays Ã‚Â· navy/blue accent Ã‚Â· dense, understated
    ========================================================= */
 :root{
   color-scheme:light;
@@ -26,7 +26,7 @@
   --surface-3: #eef2f7;    /* table headers, bar tracks, code chips */
   --tint: #eef4ff;         /* hover rows, chips */
   --changed: #fffdf3;      /* changed-row highlight */
-  --paper: #ffffff;        /* canvas / print paper â€” always white */
+  --paper: #ffffff;        /* canvas / print paper Ã¢â‚¬â€ always white */
 
   /* --- filled brand controls --- */
   --brand-solid: #1d4ed8;
@@ -194,7 +194,7 @@ body{
   padding:0 16px;
 }
 .search-box-input::placeholder{
-  color:#878787;
+  color:#595959;
 }
 .search-box-btn{
   display:flex;
@@ -3744,7 +3744,7 @@ html{scroll-padding-top:76px}
 }
 
 /* =========================================================
-   Final UI polish â€” content surfaces, FAQ and small screens
+   Final UI polish Ã¢â‚¬â€ content surfaces, FAQ and small screens
    ========================================================= */
 #app > h1:first-child{
   margin:0 0 12px;
@@ -3807,10 +3807,10 @@ html{scroll-padding-top:76px}
 }
 
 /* =========================================================
-   Bench UI refresh â€” one chrome, task-first home, dense catalogue
+   Bench UI refresh Ã¢â‚¬â€ one chrome, task-first home, dense catalogue
    ========================================================= */
 :root{
-  --fk:#1f68dd;            /* 5.14:1 on white â€” passes AA for 14px text */
+  --fk:#1f68dd;            /* 5.14:1 on white Ã¢â‚¬â€ passes AA for 14px text */
   --fk-dark:#1556b8;
   --fk-tint:#eef4ff;
   --fk-line:#d7e3fb;
@@ -4218,7 +4218,7 @@ html{scroll-padding-top:76px}
 
 /* Active/hover nav pills must darken the bar, not lighten it: a white overlay
    pushed the contrast to 3.87:1 for the white link text. Scoped to the desktop
-   bar â€” at â‰¤768px the nav is a white dropdown panel, where white-on-grey is
+   bar Ã¢â‚¬â€ at Ã¢â€°Â¤768px the nav is a white dropdown panel, where white-on-grey is
    unreadable, so the mobile rules above (tint background + brand text) win. */
 @media(min-width:769px){
   #primary-nav a:hover{background:rgba(0,0,0,.12)}
@@ -4262,7 +4262,7 @@ html{scroll-padding-top:76px}
 
 
 /* =========================================================
-   Tool page v2 â€” app-first layout (Hero + At-a-glance rail +
+   Tool page v2 Ã¢â‚¬â€ app-first layout (Hero + At-a-glance rail +
    About-this-tool accordion + custom select chevrons)
    ========================================================= */
 .tool-shell{
@@ -4381,7 +4381,7 @@ html{scroll-padding-top:76px}
 .browse-all-intro{color:var(--muted);font-size:14px;margin:0 0 12px}
 
 /* =========================================================
-   Responsive hardening â€” small viewports, overflow guards,
+   Responsive hardening Ã¢â‚¬â€ small viewports, overflow guards,
    sticky offsets, reduced motion
    ========================================================= */
 /* Keep the sticky rail clear of the sticky topbar on desktop. */
@@ -4421,7 +4421,7 @@ img, svg, video, canvas{max-width:100%}
 /* =========================================================
    Touch targets and shared UI primitives
    ========================================================= */
-/* Small inline links were 19-24px tall — below a comfortable fingertip. */
+/* Small inline links were 19-24px tall â€” below a comfortable fingertip. */
 .hero-tasks a,
 .toolkit-band-links a,
 .tool-breadcrumb a,
@@ -4480,7 +4480,7 @@ img, svg, video, canvas{max-width:100%}
 }
 
 /* =========================================================
-   Polished Pro UI layer — shared visual structure for every
+   Polished Pro UI layer â€” shared visual structure for every
    page family (core tools, image/audio toolkits, studios,
    hubs, legal pages and 404). Additive: it refines existing
    components without changing their IDs or event contracts.
@@ -4663,7 +4663,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 .toolbox h3{color:var(--pro-ink);font-size:15px;font-weight:750;letter-spacing:-.01em}
 .toolbox p,.toolbox li{color:var(--body-fg);line-height:1.72}
 
-/* Drop zone — one consistent upload surface in every tool */
+/* Drop zone â€” one consistent upload surface in every tool */
 .drop{
   position:relative;
   display:flex;
@@ -5311,7 +5311,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Header v4 — industry-level navigation, search & mobile drawer
+   Header v4 â€” industry-level navigation, search & mobile drawer
    ========================================================= */
 :root{
   --hdr-bg:#1e64dc;
@@ -5429,12 +5429,12 @@ main#app > .tool-head:first-child{margin-top:6px}
   font-size:13.5px;
   color:var(--hdr-ink);
 }
-.topbar .search-box-input::placeholder{color:#64748b;opacity:1}
+.topbar .search-box-input::placeholder{color:#475569;opacity:1}
 .topbar .search-box-icon{
   width:16px;
   height:16px;
   margin:0 8px 0 12px;
-  color:#64748b;
+  color:#475569;
 }
 .topbar .search-kbd{
   display:inline-grid;
@@ -5792,7 +5792,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Hero v4 — compact split bento hero, zero wasted space
+   Hero v4 â€” compact split bento hero, zero wasted space
    ========================================================= */
 .container{
   padding-top:clamp(18px,2.2vw,26px);
@@ -6034,7 +6034,7 @@ main#app > .tool-head:first-child{margin-top:6px}
   padding:1px 6px;
   border-radius:999px;
   background:rgba(15,23,42,.06);
-  color:#64748b;
+  color:#475569;
   font-size:11px;
   font-weight:700;
   font-variant-numeric:tabular-nums;
@@ -6122,7 +6122,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 .category-filter-button .cat-chip-count{
   font-size:10.5px;
   font-weight:700;
-  color:#94a3b8;
+  color:#64748b;
   font-variant-numeric:tabular-nums;
 }
 .category-filter-button:hover{
@@ -6161,7 +6161,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Sticker Sheet Maker — progressive controls + empty state
+   Sticker Sheet Maker â€” progressive controls + empty state
    ========================================================= */
 .sticker-studio .studio-controls.sticker-controls{display:block;padding:14px}
 .sticker-studio .st-controls-grid,
@@ -6189,7 +6189,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 .sticker-studio .st-advanced summary::-webkit-details-marker{display:none}
 .sticker-studio .st-advanced summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand);
   font-size:18px;
@@ -6224,7 +6224,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Label Studio — progressive controls + optional data section
+   Label Studio â€” progressive controls + optional data section
    ========================================================= */
 .lbl-studio .studio-controls.lbl-controls{display:block;padding:14px}
 .lbl-studio .lbl-controls-grid,
@@ -6257,7 +6257,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 .lbl-studio .lbl-advanced summary::after,
 .lbl-studio .lbl-section summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand);
   font-size:18px;
@@ -6326,7 +6326,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Image Studio mirror mode — progressive export + empty state
+   Image Studio mirror mode â€” progressive export + empty state
    ========================================================= */
 .ims-studio .ims-empty strong{
   display:block;
@@ -6355,7 +6355,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 .ims-studio .ims-advanced summary::-webkit-details-marker{display:none}
 .ims-studio .ims-advanced summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand);
   font-size:18px;
@@ -6381,7 +6381,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Image Studio border mode — compact setup, print details on demand
+   Image Studio border mode â€” compact setup, print details on demand
    ========================================================= */
 .ims-studio--border .studio-controls.ims-controls{display:block;padding:14px}
 .ims-studio--border .ims-basic-grid{
@@ -6403,7 +6403,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 
 /* =========================================================
-   Sheet Studio — essential controls first, print setup on demand
+   Sheet Studio â€” essential controls first, print setup on demand
    ========================================================= */
 .shs-studio .studio-controls.shs-controls{display:block;padding:14px}
 .shs-studio .shs-controls-grid,
@@ -6431,7 +6431,7 @@ main#app > .tool-head:first-child{margin-top:6px}
 }
 .shs-studio .shs-advanced summary::-webkit-details-marker{display:none}
 .shs-studio .shs-advanced summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand);
   font-size:18px;
@@ -7053,7 +7053,7 @@ footer{
 }
 
 /* =========================================================
-   Video Safe-Zone Checker — guided setup, zone legend, result
+   Video Safe-Zone Checker â€” guided setup, zone legend, result
    ========================================================= */
 .vz-workspace{display:flex;flex-direction:column;gap:14px}
 .vz-grid{
@@ -7201,7 +7201,7 @@ footer{
 }
 
 /* =========================================================
-   Media Studio — thumb mode: core controls first, layout on demand
+   Media Studio â€” thumb mode: core controls first, layout on demand
    ========================================================= */
 .med-studio.med-thumbs .studio-controls.med-thumb-controls{display:block;padding:14px}
 .med-studio.med-thumbs .med-basic-grid,
@@ -7229,7 +7229,7 @@ footer{
 }
 .med-studio.med-thumbs .med-advanced summary::-webkit-details-marker{display:none}
 .med-studio.med-thumbs .med-advanced summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand);
   font-size:18px;
@@ -7257,7 +7257,7 @@ footer{
 }
 .med-studio.med-thumbs .med-preview-empty[hidden]{display:none}
 .med-studio.med-thumbs .med-preview-empty strong{color:#f8fafc;font-size:14px;font-weight:750}
-.med-studio.med-thumbs .med-preview-empty span{color:#94a3b8;font-size:12.5px;line-height:1.5;max-width:42ch}
+.med-studio.med-thumbs .med-preview-empty span{color:#64748b;font-size:12.5px;line-height:1.5;max-width:42ch}
 @media(max-width:640px){
   .med-studio.med-thumbs .med-basic-grid,
   .med-studio.med-thumbs .med-advanced-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -7267,7 +7267,7 @@ footer{
 }
 
 /* =========================================================
-   Chapter Timestamp Formatter — source + live cleaned output
+   Chapter Timestamp Formatter â€” source + live cleaned output
    ========================================================= */
 .chap-workspace{display:flex;flex-direction:column;gap:14px}
 .chap-grid{
@@ -7411,7 +7411,7 @@ footer{
 }
 
 /* =========================================================
-   Media Studio — silence mode: core controls + results panel
+   Media Studio â€” silence mode: core controls + results panel
    ========================================================= */
 .med-studio.med-silence .studio-controls.med-silence-controls{display:block;padding:14px}
 .med-studio.med-silence .med-basic-grid,
@@ -7439,7 +7439,7 @@ footer{
 }
 .med-studio.med-silence .med-advanced summary::-webkit-details-marker{display:none}
 .med-studio.med-silence .med-advanced summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand);
   font-size:18px;
@@ -7505,7 +7505,7 @@ footer{
 }
 
 /* =========================================================
-   Subtitle Studio — source, settings and audited results
+   Subtitle Studio â€” source, settings and audited results
    ========================================================= */
 .sub-workspace{display:flex;flex-direction:column;gap:14px}
 .sub-grid{
@@ -7569,7 +7569,7 @@ footer{
 }
 .sub-advanced summary::-webkit-details-marker{display:none}
 .sub-advanced summary::after{
-  content:"⌄";
+  content:"âŒ„";
   flex:none;
   color:var(--brand,#2563eb);
   font-size:18px;
@@ -7663,7 +7663,7 @@ footer{
 }
 
 /* =========================================================
-   Contact Dedupe — list input, matching guide, clean result
+   Contact Dedupe â€” list input, matching guide, clean result
    ========================================================= */
 .cd-workspace{display:flex;flex-direction:column;gap:14px}
 .cd-grid{
@@ -7815,7 +7815,7 @@ footer{
 }
 
 /* =========================================================
-   CSV Splitter — file input, split guide, preview & download
+   CSV Splitter â€” file input, split guide, preview & download
    ========================================================= */
 .cs-workspace{display:flex;flex-direction:column;gap:14px}
 .cs-grid{
@@ -7972,7 +7972,7 @@ footer{
   .cs-controls .btn{grid-column:auto}
 }
 
-/* CSV Date Normalizer — conversion preview & ambiguity resolution */
+/* CSV Date Normalizer â€” conversion preview & ambiguity resolution */
 .cs-date-state{color:var(--pro-muted,#64748b);font-size:11px;font-weight:650}
 .cs-date-state--changed{color:#15803d}
 .cs-ambiguity{
@@ -8026,7 +8026,7 @@ footer{
 }
 
 /* =========================================================
-   vCard Contact Manager — parse, review duplicates, export
+   vCard Contact Manager â€” parse, review duplicates, export
    ========================================================= */
 .vc-workspace{display:flex;flex-direction:column;gap:14px}
 .vc-grid{
@@ -8152,7 +8152,7 @@ footer{
 }
 
 /* =========================================================
-   Bookmark Cleaner — HTML export input, dedupe summary, clean file
+   Bookmark Cleaner â€” HTML export input, dedupe summary, clean file
    ========================================================= */
 .bm-workspace{display:flex;flex-direction:column;gap:14px}
 .bm-grid{
@@ -8250,7 +8250,7 @@ footer{
 }
 
 /* =========================================================
-   Reading List — bookmark export to clean offline HTML list
+   Reading List â€” bookmark export to clean offline HTML list
    ========================================================= */
 .rl-workspace{display:flex;flex-direction:column;gap:14px}
 .rl-grid{
@@ -8350,7 +8350,7 @@ footer{
 }
 
 /* =========================================================
-   SVG Sanitizer — safe input, cleaned preview, safe download
+   SVG Sanitizer â€” safe input, cleaned preview, safe download
    ========================================================= */
 .sv-workspace{display:flex;flex-direction:column;gap:14px}
 .sv-setup-grid{
@@ -8451,7 +8451,7 @@ footer{
 }
 
 /* =========================================================
-   Calendar Cleaner — .ics input, dedupe summary, clean export
+   Calendar Cleaner â€” .ics input, dedupe summary, clean export
    ========================================================= */
 .cal-workspace{display:flex;flex-direction:column;gap:14px}
 .cal-grid{
@@ -8549,7 +8549,7 @@ footer{
 }
 
 /* =========================================================
-   Timetable to Calendar — CSV setup, event preview, .ics export
+   Timetable to Calendar â€” CSV setup, event preview, .ics export
    ========================================================= */
 .tt-workspace{display:flex;flex-direction:column;gap:14px}
 .tt-grid{
@@ -8691,7 +8691,7 @@ footer{
 }
 
 /* =========================================================
-   Wallpaper Cropper — structured intake + focused studio layout
+   Wallpaper Cropper â€” structured intake + focused studio layout
    ========================================================= */
 .wp-intake{
   display:grid;
@@ -8807,7 +8807,7 @@ footer{
 }
 
 /* =========================================================
-   Panorama Carousel Splitter — setup, tile preview, batch export
+   Panorama Carousel Splitter â€” setup, tile preview, batch export
    ========================================================= */
 .pg-workspace{display:flex;flex-direction:column;gap:14px}
 .pg-grid{
@@ -8922,7 +8922,7 @@ footer{
 }
 
 /* =========================================================
-   Duplicate Finder — local scan settings, review cards, reports
+   Duplicate Finder â€” local scan settings, review cards, reports
    ========================================================= */
 .pb-intake{
   display:grid;
@@ -9073,7 +9073,7 @@ footer{
 }
 
 /* =========================================================
-   Best-Shot Finder — scoring controls, compare strip, ranked list
+   Best-Shot Finder â€” scoring controls, compare strip, ranked list
    ========================================================= */
 .pbs-studio--best .pb-workspace{
   display:grid;
@@ -9173,7 +9173,7 @@ footer{
 }
 
 /* =========================================================
-   Album Studio — timeline preview and family date organizer
+   Album Studio â€” timeline preview and family date organizer
    ========================================================= */
 .alb-studio .alb-workspace{
   display:grid;
@@ -9258,7 +9258,7 @@ footer{
 }
 
 /* =========================================================
-   Static pages — about, legal, contact and 404
+   Static pages â€” about, legal, contact and 404
    ========================================================= */
 .static-page .tool-breadcrumb{margin-bottom:14px}
 .static-hero{
@@ -9546,7 +9546,7 @@ footer{
 }
 
 /* =========================================================
-   Image / Audio toolkit hubs & studios — structured shells
+   Image / Audio toolkit hubs & studios â€” structured shells
    ========================================================= */
 .tk-page .tk-breadcrumb{
   margin:0 0 14px;
