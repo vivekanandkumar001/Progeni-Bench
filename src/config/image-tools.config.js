@@ -521,9 +521,10 @@
      audit/build-image-seo.js, which validates them. */
   const SEO = {
     titles: {
-      "application-photo": "Application Photo & Signature | Bench",
+      "application-photo": "Passport Photo & Signature Resizer | Bench",
+      "watermark": "Add Text Watermark to Photo Online | Bench",
       "social-resize": "Social & YouTube Image Sizes | Bench",
-      "border-padding": "Border, Padding & Corners | Bench",
+      "border-padding": "Add White Border or Frame to Image | Bench",
       "product-shadow": "Product Shadow & Background | Bench",
       "duplicate-finder": "Duplicate Photo Finder | Bench",
       "srcset": "Responsive srcset Generator | Bench",

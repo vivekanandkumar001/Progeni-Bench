@@ -150,8 +150,6 @@
       inputs: ["MP3", "WAV", "FLAC", "AAC/M4A", "OGG", "Opus", "AIFF", "AMR", "WMA"],
       outputs: ["audio"],
       privacy: CLIENT_PRIVACY,
-          seoDescription:
-      "Decodes your file and re-encodes it in the format you choose using the FFmpeg.wasm engine that runs on your device. Lossy formats expose a bitrate control",
     keywords: [],
       engine: "web-audio"
     }, def);
@@ -178,6 +176,8 @@
 
     icon: "🔄",
     name: "Audio Converter",
+    seoTitle: "MP3 to WAV, WAV to MP3 Converter | Bench",
+    seoDescription: "Convert MP3, WAV, FLAC, M4A, OGG, Opus and AIFF in your browser with a real encoder, adjustable bitrate control and no file upload.",
     category: "convert",
     handler: "convert",
     engine: "ffmpeg",

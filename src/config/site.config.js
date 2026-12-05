@@ -192,6 +192,7 @@
     "cat": "Print & Craft",
     "name": "Print Layout Optimizer",
     "keyword": "Print Layout Optimizer",
+    "seoTitle": "Print Multiple Photos on One Page | Bench",
     "desc": "Pack up to 40 photos onto Letter, A4, 4×6 or A3 paper with aspect-aware grids, auto-pack rows, mm borders and a printed-size report.",
     "seoDesc": "Fit photos onto paper in your browser: uniform grids, auto-pack rows, auto-rotate, mm borders, 150/300 DPI PNG. Zero uploads.",
     "whatItDoes": "Runs a Sheet Studio layout engine with two packing modes: a uniform grid with selectable rows and columns whose cells fill the sheet minus margins (photos fit inside with their aspect ratio preserved and are letterboxed in the border color), and an auto-pack mode that greedily fills rows by aspect ratio at a computed target row height so mixed portrait and landscape shots waste almost nothing. Photos auto-rotate 90° when that fills the cell better. Margins, gaps and per-photo borders are controlled in millimeters with white, black or a custom border color, and the result is reported on screen (e.g. each photo printed at ≈ 102 × 136 mm). Supports Letter, A4, 4×6 and A3 paper, 150 or 300 DPI PNG export, and direct printing with exact @page sizing.",
