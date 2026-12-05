@@ -754,20 +754,20 @@
     "cat": "Files",
     "name": "Chrome Bookmark Cleaner",
     "keyword": "Chrome Bookmark Cleaner",
-    "desc": "Remove duplicate bookmarks, dead links, and empty folders from exported bookmarks.html.",
+    "desc": "Remove duplicate bookmarks from exported bookmarks.html. Folders and their order stay intact, and the file is parsed locally.",
     "seoDesc": "Clean and deduplicate browser bookmark HTML files in your browser. Remove duplicate URLs from Chrome and Firefox exports with zero uploads.",
-    "whatItDoes": "Parses exported Netscape Bookmark HTML files from Chrome, Firefox, Safari, or Edge, and strips duplicate URLs while maintaining folder structure integrity. Sanitizes messy bookmark collections to reduce clutter and speed up bookmark searches across desktop browsers.",
+    "whatItDoes": "Parses exported Netscape Bookmark HTML files from Chrome, Firefox, Safari, or Edge, and removes duplicate URLs while keeping folders and their original order intact. The file is processed locally in your browser, so nothing is uploaded.",
     "howToUse": [
       "Export your browser bookmarks as an HTML file from Chrome or Firefox bookmark manager.",
       "Drop the exported bookmarks.html file into the cleaner drop zone.",
-      "The parser scans links and removes duplicate URL entries while preserving folder hierarchies.",
+      "The parser scans links and removes duplicate URL entries while preserving folder hierarchies and bookmark order.",
       "Download your cleaned bookmarks.html file and import it back into your browser."
     ],
-    "limits": "Deduplicates by matching exact canonical URL strings. Does not check remote network connectivity for HTTP 404 broken links.",
+    "limits": "Deduplicates by normalized URL: query strings, fragments and a leading www. are ignored for comparison. It does not test link health or fetch remote pages, so it cannot tell whether a saved bookmark still works.",
     "privacy": "Your browsing history and saved bookmarks are sensitive. All parsing is executed in local browser memory with zero external network requests.",
     "useCases": [
       "Browser Bookmark Deduplication: Remove redundant bookmarks accumulated across multiple computers and browser sync profiles.",
-      "Security Audit of Exported Bookmarks: Strip hazardous bookmarklets and obsolete javascript: URLs from your browser export files.",
+      "Folder-Preserving Cleanup: Deduplicate a bloated bookmarks.html while every folder and the original bookmark order stays intact.",
       "HTML Bookmark File Minification: Clean legacy Netscape bookmark backups to reduce file size before importing into fresh browser installations."
     ],
     "faq": [
@@ -777,11 +777,15 @@
       },
       {
         "q": "Does the cleaner delete folder hierarchies?",
-        "a": "No. Your folder categories and organizational structure are retained while duplicate links inside those folders are pruned."
+        "a": "No. Your folder categories, hierarchy and bookmark order are retained while duplicate links inside those folders are pruned."
       },
       {
-        "q": "How does it protect against malicious bookmarklets?",
-        "a": "The cleaner filters out javascript:, data:, and file: URI protocols, preserving only legitimate http:// and https:// web addresses."
+        "q": "Are my bookmarks uploaded anywhere?",
+        "a": "No. The exported bookmarks.html file is parsed locally in your browser, and the cleaned file is generated on your device without any upload."
+      },
+      {
+        "q": "What happens to duplicates, folders and ordering?",
+        "a": "Duplicate URL entries are removed, while folder names, folder hierarchy and the original bookmark order are preserved."
       }
     ]
   },
@@ -1166,7 +1170,7 @@
     "seoTitle": "Free PDF Translator: Keep Layout & OCR | Bench",
     "keyword": "PDF Translator",
     "desc": "Translate text PDFs into other languages, including best-effort Romanized Hindi, and download a readable PDF.",
-    "seoDesc": "Translate PDFs with OCR for scanned pages, page selection, language and style controls, plus PDF download. Translation runs on your device when available.",
+    "seoDesc": "Translate PDFs with OCR for scanned pages, page selection and style controls: pages stay local and only extracted text goes to DeepL.",
     "whatItDoes": "Extracts text in your browser, translates it entirely on your device on Chrome 138+ (built-in on-device Translator) or via a server endpoint as fallback, and assembles a downloadable PDF locally. It supports best-effort layout reconstruction, clean readable pages, bilingual source-and-translation pages, page ranges, and local OCR for image-only pages.",
     "howToUse": [
       "Choose a PDF under 15 MB and review its page count.",

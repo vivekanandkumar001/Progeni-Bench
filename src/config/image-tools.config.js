@@ -534,7 +534,8 @@
       "favicon": "Favicon & App Icon Generator | Bench",
       "gif-studio": "GIF Studio: Create & Extract | Bench",
       "inspection": "Image Inspector & Diagnostics | Bench",
-      "photo-signature": "Photo & Signature Composition | Bench"
+      "photo-signature": "Photo & Signature Composition | Bench",
+      "placeholder": "Free Placeholder Image Generator: SVG & PNG"
     },
     descs: {
       compress: "Shrink JPEG, PNG, WebP and AVIF images with real before and after sizes. Drop several files at once and compress the whole batch in one pass.",
@@ -562,7 +563,7 @@
       "qr-decode": "Decode a QR code from a screenshot or photo entirely in your browser, with no upload, and read the exact text or URL it contains.",
       barcode: "Generate CODE128, EAN-13, EAN-8, CODE39 or UPC-A barcodes as real PNG or SVG images with built-in checksum validation for each symbology.",
       "svg-optimizer": "Remove scripts, event handlers and dangerous URLs, validate basic SVG structure, and minify the markup for safer, smaller embedding.",
-      placeholder: "Generate clean SVG or PNG placeholder images with exact dimensions, custom background and text colours, and an optional centred label.",
+      placeholder: "Create and download SVG or PNG placeholder images at exact dimensions with custom colours and a label. Free, no signup, generated in your browser.",
       srcset: "Generate several resized WebP, JPEG or PNG widths plus a ready-to-paste srcset and sizes snippet for responsive, faster-loading pages.",
       "sprite-sheet": "Pack several images into an evenly spaced sprite sheet and get a generated CSS background-position snippet for each frame automatically.",
       "batch-rename": "Rename a batch of images with a numbered pattern and optionally convert the format, then download every file together as a single ZIP.",
@@ -1403,7 +1404,8 @@
     category: "create",
     handler: "placeholder",
     requiresFile: false,
-    summary: "Generate clean SVG or PNG placeholders with exact dimensions, custom colours and a label.",
+    inputs: [],
+    summary: "Generate a placeholder image at any width and height, with custom background and text colours plus a centred label. Choose SVG for sharp scaling or PNG for compatibility.",
     keywords: ["image placeholder", "placeholder generator", "dummy image", "svg placeholder", "mockup image"],
     options: PLACEHOLDER_OPTIONS,
     outputs: ["image", "text"],

@@ -1320,6 +1320,12 @@ if (fs.existsSync(seoCopySource)) {
   minifyAsset(seoCopySource, path.join(distDir, 'seo-copy.js'));
 }
 
+// Cloudflare Pages advanced-mode worker: translation API + FFmpeg wasm proxy.
+const pagesWorkerSource = path.join(baseDir, 'scripts', 'pages-worker.js');
+if (fs.existsSync(pagesWorkerSource)) {
+  fs.copyFileSync(pagesWorkerSource, path.join(distDir, '_worker.js'));
+}
+
 // Copy same-origin vendor bundles used lazily by image-toolkit.js and the
 // FFmpeg engine (/vendor/ffmpeg/) used lazily by audio-toolkit.js. Recurse so
 // subdirectories such as vendor/ffmpeg/ are copied too.

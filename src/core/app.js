@@ -2782,7 +2782,7 @@ function mountCoreStudioPro(tool, accept, multi) {
     "csv-splitter": ["Splits by any delimiter", "Adds numbered columns", "Exports clean UTF-8 CSV"],
     "contact-dedupe": ["Matches email & phone", "Keeps earliest contact", "Lists removed duplicates"],
     "vcard": ["Finds same phone numbers", "Merge or keep separate", "Save merged or single .vcf"],
-    "bookmark-cleaner": ["Ignores www. & tracking tags", "Preserves folders & order", "Exports Netscape HTML"],
+    "bookmark-cleaner": ["Removes duplicate URLs", "Preserves folders & order", "Exports Netscape HTML"],
     "bookmark-reading": ["Removes unsafe script links", "Creates offline HTML page", "Keeps clean clickable titles"],
     "calendar-cleaner": ["Matches title & start/end time", "Keeps clean calendar settings", "Exports valid .ics file"],
     "timetable-calendar": ["Builds 16-week recurring classes", "Supports day or pinned date", "Exports standard .ics file"],
@@ -2849,9 +2849,9 @@ function mountCoreStudioPro(tool, accept, multi) {
     "bookmark-cleaner": {
       title: "Bookmark Sanitization",
       items: [
-        "<b>Tracking removal:</b> Strips utm_*, fbclid, and gclid tags",
-        "<b>Hierarchy:</b> Preserves folders, titles, and dates",
-        "<b>Dead links:</b> Identifies broken and javascript: links",
+        "<b>Duplicate removal:</b> Drops repeated URLs while keeping the first copy",
+        "<b>Hierarchy:</b> Preserves folders, titles, and order",
+        "<b>Local processing:</b> The bookmarks.html file is parsed in your browser, never uploaded",
         "<b>Export:</b> Standard Netscape Bookmark HTML format"
       ]
     },

@@ -164,6 +164,18 @@
 - Text to Speech (unavailable): the browser SpeechSynthesis API cannot reliably capture output to a file.
 - Speaker Diarization (unavailable): needs a speaker-recognition model and a transcript.
 
+## Additional Pages
+- About Progeni Bench (https://bench.progeni.live/about/): What the suite is and who publishes it.
+- Privacy Policy (https://bench.progeni.live/privacy/): Local processing, the PDF Translator text exception and analytics disclosure.
+- Terms of Use (https://bench.progeni.live/terms/): Free usage terms for the tools.
+- Contact (https://bench.progeni.live/contact/): Support email for questions and bug reports.
+- PDF Translator (https://bench.progeni.live/tools/pdf-translator/): Translate text or scanned PDFs with OCR; pages stay local and only extracted text goes to DeepL.
+- PDF Page Manager (https://bench.progeni.live/tools/pdf-page-manager/): Reorder, rotate, delete and merge PDF pages locally.
+- Scan Cleanup & Deskew (https://bench.progeni.live/image/scan-cleanup/): Convert phone photos of documents into cleaner grayscale or binarised pages and correct a manually measured tilt.
+- Corruption Recovery (Best Effort) (https://bench.progeni.live/image/recovery/): Attempt to decode damaged image files locally.
+- Photo & Signature Composition (https://bench.progeni.live/image/photo-signature/): Compose a photo with a signature for forms and documents.
+- Audio Studio (https://bench.progeni.live/audio/studio/): Batch audio workspace for trimming, converting and cleaning files in the browser.
+
 ## Primary Contact & Publisher Information
 - Publisher: Progeni (https://progeni.live)
 - Support Email: support@progeni.live

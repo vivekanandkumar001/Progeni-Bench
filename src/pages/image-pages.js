@@ -354,6 +354,11 @@ function relatedTools(tool) {
 
 function toolBody(tool) {
   const related = relatedTools(tool);
+  // The placeholder generator draws its own image from settings and has no
+  // source file at all. Scope the no-file copy to it so other optional-file
+  // tools (Base64 decode, QR, barcode) keep their existing pages.
+  const noFile = tool.requiresFile === false && tool.slug === 'placeholder';
+  const noFileNote = 'Everything is generated in your browser - no file upload, no account and no watermark.';
   const copy = seoCopy.forTool(tool, 'image');
   const faq = (tool.faq || []).filter(f => f && f.q && f.a);
   const useCases = tool.useCases || [];
@@ -364,10 +369,10 @@ function toolBody(tool) {
   const fallback = `<section class="toolbox workspace-preview itk-fallback">
     <div class="workspace-preview-head">
       <span class="workspace-preview-icon" aria-hidden="true">&#8681;</span>
-      <div><strong>Interactive workspace</strong><span>Add a file, adjust the settings, then download the result.</span></div>
+      <div><strong>Interactive workspace</strong><span>${noFile ? 'Adjust the settings, then download the result.' : 'Add a file, adjust the settings, then download the result.'}</span></div>
     </div>
     <ol class="workspace-steps">
-      <li><span class="step-no">1</span><div><strong>Add ${tool.requiresFile === false ? 'your settings' : 'your files'}</strong><small>${esc((tool.inputs || []).join(', ') || 'Image files')} · up to ${esc(tool.maxFiles || 1)} file${(tool.maxFiles || 1) === 1 ? '' : 's'}</small></div></li>
+      <li><span class="step-no">1</span><div><strong>Add ${tool.requiresFile === false ? 'your settings' : 'your files'}</strong><small>${noFile ? 'No file needed - everything is generated in your browser' : `${esc((tool.inputs || []).join(', ') || 'Image files')} · up to ${esc(tool.maxFiles || 1)} file${(tool.maxFiles || 1) === 1 ? '' : 's'}`}</small></div></li>
       <li><span class="step-no">2</span><div><strong>Choose the options</strong><small>Every setting is applied locally in this tab.</small></div></li>
       <li><span class="step-no">3</span><div><strong>Download the output</strong><small>${esc(seo.formatOutputs(tool.outputs))} — no uploads, no account.</small></div></li>
     </ol>
@@ -378,16 +383,25 @@ function toolBody(tool) {
     </div>
   </section>`;
 
-  const quickFacts = seo.keyFacts([
-    ['Cost', 'Free · no account needed'],
-    ['Uploads', 'No image is uploaded'],
-    ['Inputs', (tool.inputs || []).join(', ') || 'Image files'],
-    ['Output', seo.formatOutputs(tool.outputs)],
-    ['Batch', `${tool.maxFiles || 1} file${(tool.maxFiles || 1) === 1 ? '' : 's'} per run`],
-    ['Limit', `${C.LIMITS.maxFileBytes / (1024 * 1024)} MB per file · ${(C.LIMITS.maxPixels / 1e6).toFixed(0)} MP`]
-  ]);
+  const quickFacts = seo.keyFacts(noFile
+    ? [
+        ['Cost', 'Free · no account needed'],
+        ['Uploads', 'No file upload needed'],
+        ['Output', seo.formatOutputs(tool.outputs)],
+        ['Generated', noFileNote]
+      ]
+    : [
+        ['Cost', 'Free · no account needed'],
+        ['Uploads', 'No image is uploaded'],
+        ['Inputs', (tool.inputs || []).join(', ') || 'Image files'],
+        ['Output', seo.formatOutputs(tool.outputs)],
+        ['Batch', `${tool.maxFiles || 1} file${(tool.maxFiles || 1) === 1 ? '' : 's'} per run`],
+        ['Limit', `${C.LIMITS.maxFileBytes / (1024 * 1024)} MB per file · ${(C.LIMITS.maxPixels / 1e6).toFixed(0)} MP`]
+      ]);
   const quickAnswer = seo.quickAnswerHtml({
-    answerHtml: `<strong>${esc(tool.name)}</strong> ${esc(copy.quickAnswer)}`,
+    answerHtml: noFile
+      ? `<strong>${esc(tool.name)}</strong> generates SVG or PNG placeholder images at any width and height, with custom background and text colours and a centred label. ${esc(noFileNote)}`
+      : `<strong>${esc(tool.name)}</strong> ${esc(copy.quickAnswer)}`,
     facts: quickFacts,
     className: 'quick-answer--summary'
   });
@@ -398,9 +412,9 @@ function toolBody(tool) {
   <div class="tool-head-top">
     <span class="eyebrow">Bench Image Toolkit${tool.status === 'implemented' ? '' : ` · ${statusBadge(tool.status)}`}</span>
     <div class="itk-meta">
-      ${(tool.inputs || []).map(f => `<span class="itk-chip">${esc(f)}</span>`).join('')}
-      <span class="itk-chip">up to ${esc(tool.maxFiles || 1)} file${(tool.maxFiles || 1) === 1 ? '' : 's'}</span>
-      <span class="itk-chip">${esc((C.LIMITS.maxFileBytes / (1024 * 1024)).toFixed(0))} MB / file</span>
+      ${noFile ? '' : (tool.inputs || []).map(f => `<span class="itk-chip">${esc(f)}</span>`).join('')}
+      <span class="itk-chip">${noFile ? 'no file needed' : `up to ${esc(tool.maxFiles || 1)} file${(tool.maxFiles || 1) === 1 ? '' : 's'}`}</span>
+      ${noFile ? '' : `<span class="itk-chip">${esc((C.LIMITS.maxFileBytes / (1024 * 1024)).toFixed(0))} MB / file</span>`}
     </div>
   </div>
   <h1><span class="tool-head-icon" data-icon="${icons.iconName('image', tool.slug, tool.icon)}">${icons.toolIcon('image', tool.slug, tool.icon)}</span>${esc(tool.name)}</h1>

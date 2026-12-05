@@ -15,17 +15,20 @@
 /vendor/ffmpeg/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
+/vendor/fonts/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/vendor/pdfjs/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/vendor/tesseract/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
-
-/styles.css
-  Cache-Control: public, max-age=0, must-revalidate
 
 /*.js
   Cache-Control: public, max-age=0, must-revalidate
 
 /*.css
-  Cache-Control: public, max-age=0, must-revalidate
-
-/seo-copy.js
   Cache-Control: public, max-age=0, must-revalidate
