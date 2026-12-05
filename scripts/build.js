@@ -1136,21 +1136,23 @@ const privacyContent = `
     <h2>1. Local Processing and the Translation Exception</h2>
     <p>Most ${SITE_NAME} tools are a <strong>client-side execution platform</strong>. When you use bookmark cleaners, CSV tools, image converters, subtitle editors, or calendar organizers:</p>
     <ul class="static-checklist">
-      <li><span aria-hidden="true">✓</span> Your uploaded files are loaded into your browser's local memory (RAM) via standard HTML5 File APIs.</li>
+      <li><span aria-hidden="true">✓</span> Your selected files are read into your browser's local memory (RAM) via standard HTML5 File APIs.</li>
       <li><span aria-hidden="true">✓</span> Calculations and conversions run on your device's CPU/GPU.</li>
       <li><span aria-hidden="true">✓</span> Generated outputs are downloaded directly to your disk.</li>
       <li><span aria-hidden="true">✓</span> Those tools do not send selected file contents to Bench servers.</li>
     </ul>
     <div class="static-callout">
       <strong>Limited exception: PDF Translator</strong>
-      <p><strong>PDF Translator is different.</strong> The PDF itself remains in your browser, but extracted text blocks are sent through a Cloudflare Pages Function to DeepL for translation. DeepL processes that text under its own terms and privacy policy. Do not submit confidential or sensitive documents. The function does not log extracted content; it may retain a successful batch response in volatile server memory for up to five minutes to avoid duplicate translation charges. No PDF or text is stored in a persistent Bench database.</p>
+      <p><strong>PDF Translator is different.</strong> The PDF itself remains in your browser, but extracted text blocks are sent through a Cloudflare Pages Function to DeepL for translation. If DeepL is unavailable or returns a server error, the same text may be sent to Google Translate as a fallback; Google receives the text as part of the request URL. DeepL and Google process that text under their own terms and privacy policies. Do not submit confidential or sensitive documents. The function does not log extracted content; it may retain a successful batch response in volatile server memory for up to five minutes to avoid duplicate translation charges. No PDF or text is stored in a persistent Bench database.</p>
+      <p>To prevent abuse, the translation endpoint receives your IP address from Cloudflare and stores a keyed hash (HMAC) of it in Upstash Redis together with a per-minute request count (about 2 minutes) and a daily character count (24 hours). The raw IP is not stored in that quota store and is kept in server memory for at most 60 seconds if the quota store is unavailable. Your document text is never stored there.</p>
+      <p>${SITE_NAME} is operated by Progeni (https://progeni.live), India. Privacy contact: ${SUPPORT_EMAIL}.</p>
       <p>When local OCR is enabled for a scanned PDF, the browser may download English or Hindi OCR language data from the Tesseract data host. Page images are processed locally and are not sent to that host.</p>
     </div>
   </section>
   <section class="static-card">
     <span class="static-card-num" aria-hidden="true">02</span>
     <h2>2. Analytics and Third-Party Services</h2>
-    <p>${SITE_NAME} uses <strong>Microsoft Clarity</strong> for aggregate website usage analytics, such as page interaction insights and session diagnostics. Clarity may collect usage data through scripts/cookies/telemetry as described by Microsoft. This is separate from tool file processing: selected file contents are still processed locally in most tools and are not uploaded to Bench.</p>
+    <p>${SITE_NAME} uses <strong>Microsoft Clarity</strong> for aggregate website usage analytics, such as page interaction insights and session diagnostics. Clarity may collect usage data through scripts/cookies/telemetry as described by Microsoft; cookies may include names such as <code>_clck</code>, <code>_clsk</code> and <code>MUID</code>. You can block analytics cookies in your browser settings. This is separate from tool file processing: selected file contents are still processed locally in most tools and are not uploaded to Bench.</p>
     <p>We do not embed third-party advertising networks for behavioral ad targeting. Some tools may download required technical assets from trusted hosts (for example, OCR language data or processing engines) to function; those requests are for application assets, not your selected file contents.</p>
   </section>
   <section class="static-card">
@@ -1171,7 +1173,7 @@ const termsContent = `
   <h2>1. Acceptance of Terms</h2>
   <p>By accessing and using ${SITE_NAME} (${SITE_URL}) and any of our browser-based utility tools, you agree to comply with and be bound by these Terms of Service.</p>
   <h2>2. Description of Service & Local Processing</h2>
-  <p>${SITE_NAME} provides browser-first digital utilities. Most file processing happens locally inside your browser. PDF Translator keeps the PDF local but sends extracted text to DeepL through a server-side function; the provider's own terms and privacy policy apply to that text.</p>
+  <p>${SITE_NAME} provides browser-first digital utilities. Most file processing happens locally inside your browser. PDF Translator keeps the PDF local but sends extracted text to DeepL through a server-side function, and may send it to Google Translate if DeepL fails; the providers' own terms and privacy policies apply to that text.</p>
   <h2>3. Disclaimer of Warranties</h2>
   <p>All utilities, software routines, and calculations on ${SITE_NAME} are provided "as is" and "as available" without warranty of any kind.</p>
 `;
@@ -1359,15 +1361,13 @@ copyResolved(require.resolve('pdfjs-dist/legacy/build/pdf.min.js'), distVendorPa
 copyResolved(require.resolve('pdfjs-dist/legacy/build/pdf.worker.min.js'), distVendorPath('pdfjs', 'pdf.worker.min.js'));
 copyResolved(require.resolve('pdf-lib/dist/pdf-lib.min.js'), distVendorPath('pdf-lib', 'pdf-lib.min.js'));
 
+fs.rmSync(distVendorPath('tesseract'), { recursive: true, force: true });
 const tesseractDist = path.dirname(require.resolve('tesseract.js/dist/tesseract.min.js'));
 copyResolved(path.join(tesseractDist, 'tesseract.min.js'), distVendorPath('tesseract', 'tesseract.min.js'));
 copyResolved(path.join(tesseractDist, 'worker.min.js'), distVendorPath('tesseract', 'worker.min.js'));
 const tesseractCore = path.dirname(require.resolve('tesseract.js-core/tesseract-core-simd-lstm.wasm.js'));
 [
-  'tesseract-core-simd-lstm.js', 'tesseract-core-simd-lstm.wasm', 'tesseract-core-simd-lstm.wasm.js',
-  'tesseract-core-lstm.js', 'tesseract-core-lstm.wasm', 'tesseract-core-lstm.wasm.js',
-  'tesseract-core-simd.js', 'tesseract-core-simd.wasm', 'tesseract-core-simd.wasm.js',
-  'tesseract-core.js', 'tesseract-core.wasm', 'tesseract-core.wasm.js'
+  'tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js'
 ].forEach(file => copyResolved(path.join(tesseractCore, file), distVendorPath('tesseract', file)));
 
 const pdfjsRoot = path.dirname(require.resolve('pdfjs-dist/package.json'));
@@ -1377,7 +1377,14 @@ copyTree(path.join(pdfjsRoot, 'standard_fonts'), distVendorPath('pdfjs', 'standa
 const pdfLibRoot = path.dirname(require.resolve('pdf-lib/package.json'));
 copyResolved(path.join(pdfLibRoot, 'LICENSE.md'), distVendorPath('pdf-lib', 'LICENSE.md'));
 const devanagariFonts = path.dirname(require.resolve('@fontsource/noto-sans-devanagari/package.json'));
-copyTree(devanagariFonts, distVendorPath('fonts', 'noto-sans-devanagari'));
+// Only the 400 weight is loaded at runtime; copy just that CSS and its font files.
+const distFontDir = distVendorPath('fonts', 'noto-sans-devanagari');
+fs.rmSync(distFontDir, { recursive: true, force: true });
+fs.mkdirSync(path.join(distFontDir, 'files'), { recursive: true });
+fs.copyFileSync(path.join(devanagariFonts, '400.css'), path.join(distFontDir, '400.css'));
+fs.readdirSync(path.join(devanagariFonts, 'files'))
+  .filter(f => f.includes('-400-normal.'))
+  .forEach(f => fs.copyFileSync(path.join(devanagariFonts, 'files', f), path.join(distFontDir, 'files', f)));
 
 // Copy shared data modules (DMC palette used by pattern-studio.js)
 const dataDir = path.join(srcDir, 'data');

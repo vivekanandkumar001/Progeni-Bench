@@ -352,6 +352,8 @@ function toolBody(tool) {
   const howTo = copy.howTo(tool.howTo);
   const limitations = tool.limitations || tool.reason || 'No additional limitations are documented for this build.';
   const experimental = tool.status === 'experimental';
+  const noFile = tool.requiresFile === false;
+  const noFileNote = 'Everything runs in your browser - no file upload and no account needed.';
 
   const engineShort = tool.engine === 'ffmpeg'
     ? 'FFmpeg.wasm on your device'
@@ -363,10 +365,10 @@ function toolBody(tool) {
   const fallback = `<section class="toolbox workspace-preview itk-fallback">
     <div class="workspace-preview-head">
       <span class="workspace-preview-icon" aria-hidden="true">&#8681;</span>
-      <div><strong>Interactive workspace</strong><span>Add audio, adjust the settings, then download the result.</span></div>
+      <div><strong>Interactive workspace</strong><span>${noFile ? 'Adjust the settings, then download the result.' : 'Add audio, adjust the settings, then download the result.'}</span></div>
     </div>
     <ol class="workspace-steps">
-      <li><span class="step-no">1</span><div><strong>Add ${tool.requiresFile === false ? 'your settings' : 'your audio'}</strong><small>${esc((tool.inputs || []).slice(0, 3).join(', ') || 'Audio file')} · ${esc(engineShort)}</small></div></li>
+      <li><span class="step-no">1</span><div><strong>Add ${noFile ? 'your settings' : 'your audio'}</strong><small>${noFile ? 'No file needed - everything runs in your browser' : `${esc((tool.inputs || []).slice(0, 3).join(', ') || 'Audio file')} · ${esc(engineShort)}`}</small></div></li>
       <li><span class="step-no">2</span><div><strong>Choose the options</strong><small>Every setting is applied locally in this tab.</small></div></li>
       <li><span class="step-no">3</span><div><strong>Download the output</strong><small>${esc(seo.formatOutputs(tool.outputs))} — no uploads, no account.</small></div></li>
     </ol>
@@ -382,10 +384,10 @@ function toolBody(tool) {
     facts: seo.keyFacts([
       ['Cost', 'Free · no account needed'],
       ['Uploads', 'No audio is uploaded'],
-      ['Inputs', (tool.inputs || []).join(', ') || (tool.requiresFile === false ? 'No file needed' : 'Audio file')],
+      ...(noFile ? [] : [['Inputs', (tool.inputs || []).join(', ') || 'Audio file']]),
       ['Output', seo.formatOutputs(tool.outputs)],
       ['Engine', engineShort],
-      ['Limit', `${C.LIMITS.maxFileBytes / (1024 * 1024)} MB · ${C.LIMITS.maxDurationSec / 60} minutes per file`]
+      ...(noFile ? [['File needed', 'None - settings only']] : [['Limit', `${C.LIMITS.maxFileBytes / (1024 * 1024)} MB · ${C.LIMITS.maxDurationSec / 60} minutes per file`]])
     ]),
     className: 'quick-answer--summary'
   });
@@ -396,9 +398,9 @@ function toolBody(tool) {
   <div class="tool-head-top">
     <span class="eyebrow">Bench Audio Toolkit${tool.status === 'implemented' ? '' : ` · ${statusBadge(tool.status)}`}</span>
     <div class="itk-meta">
-      ${(tool.inputs || []).slice(0, 5).map(f => `<span class="itk-chip">${esc(f)}</span>`).join('')}
-      <span class="itk-chip">${esc(tool.requiresFile === false ? 'no file needed' : 'up to ' + (tool.maxFiles || 1) + ' file' + ((tool.maxFiles || 1) === 1 ? '' : 's'))}</span>
-      <span class="itk-chip">${esc((C.LIMITS.maxFileBytes / (1024 * 1024)).toFixed(0))} MB / file</span>
+      ${noFile ? '' : (tool.inputs || []).slice(0, 5).map(f => `<span class="itk-chip">${esc(f)}</span>`).join('')}
+      <span class="itk-chip">${esc(noFile ? 'no file needed' : 'up to ' + (tool.maxFiles || 1) + ' file' + ((tool.maxFiles || 1) === 1 ? '' : 's'))}</span>
+      ${noFile ? '' : `<span class="itk-chip">${esc((C.LIMITS.maxFileBytes / (1024 * 1024)).toFixed(0))} MB / file</span>`}
     </div>
   </div>
   <h1><span class="tool-head-icon" data-icon="${icons.iconName('audio', tool.slug, tool.icon)}">${icons.toolIcon('audio', tool.slug, tool.icon)}</span>${esc(tool.name)}</h1>

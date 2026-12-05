@@ -404,6 +404,9 @@
 
   async function loadOcrWorker(language, token) {
     if (activeWorker) return activeWorker;
+    if (!root.Tesseract && typeof root.__benchEnsureTesseract === "function") {
+      await root.__benchEnsureTesseract();
+    }
     if (!root.Tesseract) throw new Error("Local OCR could not load. Reload the page and try again.");
     activeWorker = await root.Tesseract.createWorker(language, 1, {
       workerPath: "/vendor/tesseract/worker.min.js",

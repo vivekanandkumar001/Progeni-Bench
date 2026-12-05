@@ -2840,7 +2840,7 @@
       if (state.running) return;
       if (tool.requiresFile !== false && !state.files.length) { progress(0, "Add an audio file or click Try sample first."); return; }
       const processor = PROCESSORS[tool.handler];
-      if (!processor) { progress(0, "This tool has no processor."); return; }
+      if (!processor) { progress(0, "This tool isn't available right now. Try another audio tool or contact support@progeni.live."); return; }
       state.running = true;
       if (runEl) runEl.disabled = true;
       if (runSideEl) runSideEl.disabled = true;

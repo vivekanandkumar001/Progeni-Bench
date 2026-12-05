@@ -1080,7 +1080,7 @@
     const bytes = input.bytes || await readBytes(input.file);
     if (bytes.length > L.maxFileBytes) throw new Error("File is " + formatBytes(bytes.length) + "; the limit is " + formatBytes(L.maxFileBytes) + ".");
     const format = sniffFormat(bytes, input.name || (input.file && input.file.name));
-    if (format === "unknown") throw new Error("This is not a recognised image file. The real file signature does not match JPEG, PNG, GIF, WebP, BMP, TIFF, AVIF or SVG.");
+    if (format === "unknown") throw new Error("This doesn't look like an image we can open. Supported: JPEG, PNG, GIF, WebP, BMP, TIFF, AVIF, SVG. Renaming won't help - re-export it from your editor.");
     if (format === "heic") throw new Error("HEIC/HEIF input is not decoded because no HEIC decoder is bundled. Export a JPEG or PNG copy first.");
     let svgText = null;
     let width = 0, height = 0;

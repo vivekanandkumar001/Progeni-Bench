@@ -127,7 +127,7 @@ function ensureImageToolkit() {
     imageLoadPromise = loadScript(IMAGE_SCRIPTS.config)
       .then(() => loadScript(IMAGE_SCRIPTS.toolkit))
       .then(() => {
-        if (!window.ImageToolkit) throw new Error("The image toolkit did not initialise.");
+        if (!window.ImageToolkit) throw new Error("The image toolkit couldn't load. Check your connection and reload the page.");
         return window.ImageToolkit;
       })
       .catch(err => {
@@ -184,7 +184,7 @@ function ensureAudioToolkit() {
     audioLoadPromise = loadScript(AUDIO_SCRIPTS.config)
       .then(() => loadScript(AUDIO_SCRIPTS.toolkit))
       .then(() => {
-        if (!window.AudioToolkit) throw new Error("The audio toolkit did not initialise.");
+        if (!window.AudioToolkit) throw new Error("The audio toolkit couldn't load. Check your connection and reload the page.");
         return window.AudioToolkit;
       })
       .catch(err => {
@@ -859,7 +859,7 @@ async function processTool(id, files) {
   } catch (e) {
     console.error(e);
     // Remove loading state on error
-    if (token === processToken && rs) rs.innerHTML = `<div class="error">${esc(e.message || e)}</div>`;
+    if (token === processToken && rs) rs.innerHTML = `<div class="error">Something went wrong while processing this file. Try a smaller file or another format. If it keeps failing, email support@progeni.live with the tool name and your browser.</div>`;
   }
 }
 
@@ -3271,7 +3271,7 @@ function toolPage(id) {
       .then(() => {
         if (routeToken !== pdfManagerRouteToken || !$("#pdfpm")) return;
         if (!window.PdfPageManager || !window.pdfjsLib || !window.PDFLib) {
-          throw new Error("A local PDF component did not initialize.");
+          throw new Error("The PDF engine couldn't load. Reload the page; if it persists, try another browser or email support@progeni.live.");
         }
         window.PdfPageManager.mount();
       })
@@ -3374,14 +3374,18 @@ function toolPage(id) {
     layout({ tool, body });
     const target = $("#pdf-runtime-error");
     const routeToken = ++pdfRouteToken;
+    // Tesseract is only needed when OCR actually runs, so load it on demand
+    // instead of on every PDF Translator page visit.
+    window.__benchEnsureTesseract = () => window.Tesseract
+      ? Promise.resolve()
+      : loadScript("/vendor/tesseract/tesseract.min.js");
     loadScript("/vendor/pdfjs/pdf.min.js")
       .then(() => loadScript("/vendor/pdf-lib/pdf-lib.min.js"))
-      .then(() => loadScript("/vendor/tesseract/tesseract.min.js"))
       .then(() => loadScript(`/pdf-translator.js?v=${PDF_CACHE_TAG}`))
       .then(() => {
         if (routeToken !== pdfRouteToken || !$("#pdf-controls")) return;
         if (!window.PdfTranslator || !window.pdfjsLib || !window.PDFLib) {
-          throw new Error("A PDF processing component did not initialize.");
+          throw new Error("The PDF engine couldn't load. Reload the page; if it persists, try another browser or email support@progeni.live.");
         }
         const languages = window.PdfTranslator.getLanguages();
         $("#pdf-source-language").innerHTML = languages.sources.map(([code, name]) =>
@@ -3758,7 +3762,7 @@ function toolPage(id) {
       try { contactDedupe(text, resultBox()); }
       catch (err) {
         const rs = resultBox();
-        rs.innerHTML = '<div class="error">Could not read that CSV: ' + esc(err && err.message ? err.message : String(err)) + "</div>";
+        rs.innerHTML = '<div class="error">That CSV couldn\'t be read. Check it has a header row and comma-separated columns, or paste the rows instead.</div>';
       }
     };
     const setStatus = msg => { const s = $("#cd-status"); if (s) s.textContent = msg; };
@@ -3766,7 +3770,7 @@ function toolPage(id) {
       if (!files || !files[0]) return;
       setStatus("Reading " + files[0].name + "…");
       readText(files[0]).then(text => { runDedupe(text); setStatus(files[0].name + " processed locally."); })
-        .catch(err => setStatus("Could not read that file: " + (err && err.message ? err.message : String(err))));
+        .catch(() => setStatus("That file couldn't be read. Try another format or a smaller file. Still stuck? Email support@progeni.live."));
     });
     const usePaste = $("#cd-use-paste");
     if (usePaste) usePaste.onclick = () => {

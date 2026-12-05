@@ -354,11 +354,10 @@ function relatedTools(tool) {
 
 function toolBody(tool) {
   const related = relatedTools(tool);
-  // The placeholder generator draws its own image from settings and has no
-  // source file at all. Scope the no-file copy to it so other optional-file
-  // tools (Base64 decode, QR, barcode) keep their existing pages.
-  const noFile = tool.requiresFile === false && tool.slug === 'placeholder';
-  const noFileNote = 'Everything is generated in your browser - no file upload, no account and no watermark.';
+  // No-file tools (placeholder, QR, barcode, ...) have no source file at all.
+  // Base64 is excluded because its encode mode does accept an image.
+  const noFile = tool.requiresFile === false && tool.slug !== 'base64';
+  const noFileNote = 'Everything runs in your browser - no file upload, no account needed.';
   const copy = seoCopy.forTool(tool, 'image');
   const faq = (tool.faq || []).filter(f => f && f.q && f.a);
   const useCases = tool.useCases || [];
@@ -400,7 +399,9 @@ function toolBody(tool) {
       ]);
   const quickAnswer = seo.quickAnswerHtml({
     answerHtml: noFile
-      ? `<strong>${esc(tool.name)}</strong> generates SVG or PNG placeholder images at any width and height, with custom background and text colours and a centred label. ${esc(noFileNote)}`
+      ? `<strong>${esc(tool.name)}</strong> ${tool.slug === 'placeholder'
+          ? `generates SVG or PNG placeholder images at any width and height, with custom background and text colours and a centred label.`
+          : esc(copy.quickAnswer)} ${esc(noFileNote)}`
       : `<strong>${esc(tool.name)}</strong> ${esc(copy.quickAnswer)}`,
     facts: quickFacts,
     className: 'quick-answer--summary'
