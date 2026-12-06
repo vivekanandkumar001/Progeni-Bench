@@ -30,7 +30,7 @@
   min-height: 44px;
   padding: 14px 16px;
   background: var(--card, #ffffff);
-  border: 1px solid var(--line, #dfe4ea);
+  border: 1px solid #8a94a6;
   border-radius: 12px;
   color: var(--text, #0f172a);
   text-decoration: none;

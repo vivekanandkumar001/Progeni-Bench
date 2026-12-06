@@ -85,6 +85,8 @@ const JOB_GROUPS = [
     [`All ${toolCounts.all} tools`, '/#tools'],
     [`Image toolkit (${toolCounts.image})`, '/image/'],
     [`Audio toolkit (${toolCounts.audio})`, '/audio/'],
+    ['PDF tools hub', '/pdf/'],
+    ['Bookmark tools hub', '/bookmarks/'],
     ['Image Studio', '/image/studio/'],
     ['Audio Studio', '/audio/studio/'],
     ['Privacy & how it works', '/about/']

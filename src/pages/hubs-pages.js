@@ -167,7 +167,7 @@ function pdfHub() {
     pageId: 'pdf',
     title: 'PDF Tools: Translate, Manage, Create | Bench',
     desc: 'Free PDF tools in your browser: translate documents, reorder or merge pages, and turn images into a PDF. PDF pages stay on your device.',
-    h1: 'PDF Tools: Translate, Manage &amp; Create PDFs',
+    h1: 'PDF Tools: Translate, Manage & Create PDFs',
     body,
     faq
   };
@@ -221,7 +221,7 @@ function bookmarksHub() {
     pageId: 'bookmarks',
     title: 'Bookmark Tools: Clean, Convert, Read | Bench',
     desc: 'Clean duplicate bookmarks and turn a bookmarks.html export into a distraction-free reading list. Both bookmark tools run locally in your browser.',
-    h1: 'Bookmark Tools: Clean, Convert &amp; Read',
+    h1: 'Bookmark Tools: Clean, Convert & Read',
     body,
     faq
   };

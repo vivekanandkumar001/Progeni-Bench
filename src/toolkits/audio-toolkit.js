@@ -185,7 +185,7 @@
   async function decodeAudio(file, onProgress) {
     assertFileSize(file);
     const ac = audioContext();
-    if (!ac) throw new Error("This browser does not support the Web Audio API.");
+    if (!ac) throw new Error("This browser can't process audio here. Use a current version of Chrome, Edge, Firefox or Safari.");
     if (onProgress) onProgress(2, "Reading file");
     const ab = await arrayBufferOf(file);
     if (onProgress) onProgress(8, "Decoding audio");
@@ -2853,7 +2853,7 @@
         progress(100, "Done · " + outputs.length + " ready" + ((res.errors || []).length ? " (" + res.errors.length + " notice)" : ""));
       } catch (err) {
         renderStageResults([], [{ name: tool.name, message: err && err.message ? err.message : String(err) }]);
-        progress(0, "Notice: " + (err && err.message ? err.message : String(err)));
+        progress(0, "Error: " + (err && err.message ? err.message : String(err)) + " Try a smaller file or another format.");
       } finally {
         if (runEl) runEl.disabled = false;
         if (runSideEl) runSideEl.disabled = false;

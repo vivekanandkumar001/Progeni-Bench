@@ -1014,6 +1014,14 @@
   }
 
   function abortError() { const e = new Error("Processing cancelled."); e.name = "AbortError"; return e; }
+  /* Short, actionable status line; the full message stays in the results panel. */
+  function failureStatus(err) {
+    const raw = String((err && err.message) || err || "Something went wrong.").trim();
+    let reason = raw.split(". ")[0].trim();
+    if (reason.length > 140) reason = reason.slice(0, 137).replace(/\s+\S*$/, "") + "…";
+    if (!/[.!?]$/.test(reason)) reason += ".";
+    return "Failed: " + reason + " Try a smaller file or another format. If it keeps failing, email support@progeni.live with the tool name and file type.";
+  }
   function checkAbort(ctx) { if (ctx && ctx.signal && ctx.signal.aborted) throw abortError(); }
   function makeCanvas(w, h) {
     const c = document.createElement("canvas");
@@ -1029,7 +1037,7 @@
     if (p.format === "tiff") {
       const UTIF = await loadVendor("utif");
       const ifds = UTIF.decode(p.bytes.buffer);
-      if (!ifds || !ifds.length) throw new Error("The TIFF decoder found no image pages.");
+      if (!ifds || !ifds.length) throw new Error("This TIFF file has no readable image pages. Re-save it as PNG or JPEG and try again.");
       UTIF.decodeImage(p.bytes.buffer, ifds[0]);
       const rgba = UTIF.toRGBA8(ifds[0]);
       const w = ifds[0].width, h = ifds[0].height;
@@ -1227,7 +1235,7 @@
       gif.finish();
       return { blob: new Blob([gif.bytes()], { type: "image/gif" }), format: fmt, ext: "gif", mime: "image/gif" };
     }
-    throw new Error("Unsupported output format: " + fmt);
+    throw new Error("This format can't be exported here. Choose JPEG, PNG, WebP, AVIF, BMP, TIFF, ICO or GIF.");
   }
 
   function textResult(name, text, mime) {
@@ -4649,7 +4657,7 @@
         if (outputs.length > 1 && !asZip) applyView("batch");
         if (statusEl) statusEl.textContent = "Done · " + outputs.length + " exported (" + formatBytes(totalIn) + " → " + formatBytes(totalOut) + ").";
       } catch (err) {
-        if (statusEl) statusEl.textContent = "Failed: " + (err.message || err);
+        if (statusEl) statusEl.textContent = failureStatus(err);
       } finally {
         state.running = false; state.controller = null;
         runEl.disabled = false; cancelEl.hidden = true;
@@ -4872,7 +4880,7 @@
           setStatus("Cancelled. No output was created.", 0);
           resultsEl.innerHTML = '<div class="itk-empty"><strong>Cancelled</strong><span>Start again when you are ready.</span></div>';
         } else {
-          setStatus("Failed: " + (err.message || err), 0);
+          setStatus(failureStatus(err), 0);
           resultsEl.innerHTML = '<div class="itk-errors"><h3>Processing failed</h3><p>' + esc(err.message || String(err)) + "</p><p>No output was created.</p></div>";
         }
       } finally {
