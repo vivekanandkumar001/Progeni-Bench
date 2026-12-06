@@ -774,12 +774,6 @@
     const winSec = win / buffer.sampleRate;
     const gaps = flagsToGaps(flags, winSec, 0.1);
 
-    if (v.mode === "map") {
-      const lines = gaps.map(function (g, i) { return (i + 1) + ". " + formatTime(g.start) + " - " + formatTime(g.end) + " (" + g.duration.toFixed(2) + "s)"; });
-      const text = "Silence map for " + file.name + "\nThreshold: " + num(v.threshold, -35) + " dBFS\nTotal gaps: " + gaps.length + "\n\n" + (lines.join("\n") || "No silence detected.");
-      return { outputs: [textOut(safeName(file.name, "txt"), text)], errors: [] };
-    }
-
     const sr = buffer.sampleRate;
     const channels = bufferToChannels(buffer);
     let startFrame = 0, endFrame = buffer.length;

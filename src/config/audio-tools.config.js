@@ -220,7 +220,7 @@
       "Re-encodes audio at a lower bitrate, optionally mono, to cut file size while keeping the content. " +
       "It reports the exact before and after size and the byte saving so you can judge the trade-off.",
         seoDescription:
-      "Re-encodes audio at a lower bitrate, optionally mono, to cut file size while keeping the content. It reports the exact before and after size and the byte",
+      "Re-encodes audio at a lower bitrate, optionally mono, to cut file size while keeping the content. It reports the exact before and after size in bytes.",
     keywords: ["compress audio", "reduce audio size", "lower bitrate mp3", "make audio smaller", "audio file size"],
     options: [bitrateOption(), channelsOption(), sampleRateOption()],
     outputs: ["audio"],
@@ -300,7 +300,7 @@
       "FLAC stores every sample of the original with lossless compression, so it is typically " +
       "40-60% smaller than WAV while remaining a perfect copy of the source audio.",
         seoDescription:
-      "FLAC stores every sample of the original with lossless compression, so it is typically 40-60% smaller than WAV while remaining a perfect copy of the source",
+      "FLAC stores every sample losslessly, so it is typically 40-60% smaller than WAV while remaining a perfect copy.",
     keywords: ["audio to flac", "convert to flac", "lossless audio", "wav to flac"],
     options: [channelsOption(), sampleRateOption()],
     outputs: ["audio"],
@@ -392,7 +392,7 @@
     description:
       "Reads the file and produces a Base64 string plus a ready-to-paste data URI. " + BASE64_NOTE,
         seoDescription:
-      "Reads the file and produces a Base64 string plus a ready-to-paste data URI. Base64 grows the payload by about 33%. Use it for small assets embedded in CSS",
+      "Reads the file and produces a Base64 string plus a ready-to-paste data URI. Base64 grows the payload by about 33%. Use it for small inline assets.",
     keywords: ["audio to base64", "audio data uri", "embed audio base64"],
     options: [
       { key: "wrap", label: "Data URI prefix", type: "checkbox", value: true, help: "Include the data:audio/...;base64, prefix." }
@@ -540,19 +540,18 @@
     category: "clean",
     handler: "silenceRemove",
     engine: "ffmpeg",
-    summary: "Detect silent gaps and remove them, or keep the gaps but trim the leading and trailing silence.",
+    summary: "Detect silent gaps and remove them, or trim only the leading and trailing silence.",
     description:
-      "Scans for silence below a threshold you set and either strips it out or reports it as a map. " +
+      "Scans for silence below a threshold you set and either strips it out or trims only the edges. " +
       "Useful for tightening voice recordings and podcasts.",
         seoDescription:
-      "Scans for silence below a threshold you set and either strips it out or reports it as a map. Useful for tightening voice recordings and podcasts.",
+      "Scans for silence below a threshold you set and either strips it out or trims only the edges. Useful for tightening voice recordings and podcasts.",
     keywords: ["remove silence", "silence remover", "trim silence", "delete silent parts"],
     options: [
       { key: "threshold", label: "Silence threshold (dBFS)", type: "range", value: -35, min: -80, max: -10, step: 1, help: "Sounds quieter than this are treated as silence." },
       { key: "mode", label: "Mode", type: "select", value: "strip", options: [
         { value: "strip", label: "Remove all silence" },
-        { value: "edges", label: "Trim leading/trailing only" },
-        { value: "map", label: "Report gaps (no change)" }
+        { value: "edges", label: "Trim leading/trailing only" }
       ] },
       formatOption(), bitrateOption()
     ],
@@ -570,22 +569,21 @@
     category: "edit",
     handler: "join",
     engine: "ffmpeg",
-    summary: "Merge two or more audio files into one track, in the order you choose, with optional crossfade.",
+    summary: "Merge two or more audio files into one track, in the order you choose.",
     description:
-      "Combines files end to end, resampling and re-encoding to a single consistent output. " +
-      "Add a crossfade to blend tracks smoothly.",
+      "Combines files end to end, resampling and re-encoding to a single consistent output." +
+      "",
         seoDescription:
-      "Combines files end to end, resampling and re-encoding to a single consistent output. Add a crossfade to blend tracks smoothly.",
+      "Combines files end to end, resampling and re-encoding to a single consistent output in the format you choose.",
     keywords: ["audio joiner", "merge audio", "combine mp3", "audio merger", "concatenate audio"],
     options: [
-      { key: "crossfade", label: "Crossfade (seconds)", type: "number", value: 0, min: 0, max: 10, step: 0.5 },
       formatOption(), bitrateOption()
     ],
     outputs: ["audio"],
     maxFiles: LIMITS.maxFiles,
-    howTo: ["Add two or more files in the order you want.", "Set a crossfade if you want tracks to blend.", "Choose the output format.", "Run the joiner and download the merged track."],
+    howTo: ["Add two or more files in the order you want.", "Choose the output format.", "Run the joiner and download the merged track."],
     limitations: "Files with different sample rates or channel counts are resampled to match the first file. Joining very many or very long files increases memory use.",
-    useCases: ["Stitch audiobook chapters together.", "Combine several voice memos.", "Build a continuous DJ-style mix."]
+    useCases: ["Stitch audiobook chapters together.", "Combine several voice memos.", "Merge lecture segments into one file."]
   }));
 
   TOOLS.push(T({
@@ -701,7 +699,7 @@
       "Shifts pitch by resampling and compensating with time-stretch so the duration stays similar. " +
       "The result is an estimate and can introduce artefacts at large shifts.",
         seoDescription:
-      "Shifts pitch by resampling and compensating with time-stretch so the duration stays similar. The result is an estimate and can introduce artefacts at large",
+      "Shifts pitch by resampling and time-stretching so the duration stays similar. The result is an estimate and can introduce artefacts at large shifts.",
     keywords: ["pitch shifter", "change pitch", "raise pitch", "lower pitch", "voice changer"],
     options: [
       { key: "semitones", label: "Semitones", type: "range", value: 2, min: -12, max: 12, step: 1, help: "12 semitones is one octave." },
@@ -753,20 +751,19 @@
     handler: "loop",
     engine: "ffmpeg",
     summary: "Repeat a section of audio a chosen number of times to build a smooth loop.",
-    description: "Takes a selection and repeats it N times with optional crossfades between repeats for a seamless loop.",
+    description: "Takes a selection and repeats it N times to build a loop.",
         seoDescription:
-      "Repeat a chosen section of audio a set number of times to build a seamless loop, with an optional crossfade between repeats to avoid clicks at the joins.",
+      "Repeat a chosen section of audio a set number of times to build a loop, then export it in your chosen format.",
     keywords: ["loop maker", "repeat audio", "create loop", "audio loop"],
     options: [
       { key: "start", label: "Start (seconds)", type: "number", value: 0, min: 0, step: 0.01 },
       { key: "end", label: "End (seconds)", type: "number", value: 10, min: 0, step: 0.01 },
       { key: "times", label: "Repeats", type: "number", value: 4, min: 2, max: 50 },
-      { key: "crossfade", label: "Crossfade (seconds)", type: "number", value: 0, min: 0, max: 5, step: 0.1 },
       formatOption(), bitrateOption()
     ],
     outputs: ["audio"],
     howTo: ["Add a file.", "Set the section to loop and how many repeats.", "Export the looped audio."],
-    limitations: "Without a crossfade, joins may click. Loops work best on steady material.",
+    limitations: "Joins may click on non-zero-crossing material. Loops work best on steady audio.",
     useCases: ["Turn a few bars into a backing track.", "Extend a short ambience."]
   }));
 
@@ -868,7 +865,7 @@
       "Applies a speech-tuned chain: high-pass to remove rumble, a presence boost, gentle dynamic compression " +
       "and a limiter. It improves intelligibility on dry speech.",
         seoDescription:
-      "Applies a speech-tuned chain: high-pass to remove rumble, a presence boost, gentle dynamic compression and a limiter. It improves intelligibility on dry",
+      "Applies a speech-tuned chain: high-pass to remove rumble, a presence boost, gentle dynamic compression and a limiter. It improves dry speech.",
     keywords: ["voice enhancer", "improve voice audio", "podcast voice", "speech enhancement", "de-hum voice"],
     options: [
       { key: "presence", label: "Presence boost (dB)", type: "range", value: 3, min: 0, max: 9, step: 0.5, help: "Lifts the 3 kHz range where consonants live." },
@@ -1159,7 +1156,7 @@
       "Estimates tempo from onset energy and suggests a key from chroma-like spectral energy. " +
       "Both are estimates and can be wrong on complex or non-percussive material.",
         seoDescription:
-      "Estimates tempo from onset energy and suggests a key from chroma-like spectral energy. Both are estimates and can be wrong on complex or non-percussive",
+      "Estimates tempo from onset energy and suggests a key from chroma-like spectral energy. Both are estimates and can be wrong on complex tracks.",
     keywords: ["bpm detector", "find bpm", "tempo detection", "key detection", "song key"],
     options: [
       { key: "bpm", label: "Minimum BPM", type: "number", value: 60, min: 40, max: 120 }
@@ -1235,7 +1232,7 @@
       "Reads embedded tags and the audio properties your browser can decode, and shows them clearly. " +
       "It also reads raw ID3v1/ID3v2 tags directly from the bytes for files the browser cannot tag-decode.",
         seoDescription:
-      "Reads embedded tags and the audio properties your browser can decode, and shows them clearly. It also reads raw ID3v1/ID3v2 tags directly from the bytes",
+      "Reads embedded tags and the audio properties your browser can decode, and shows them clearly. It also reads raw ID3v1/ID3v2 tags from raw bytes.",
     keywords: ["audio metadata", "id3 viewer", "mp3 tags", "audio properties", "bitrate inspector"],
     options: [],
     outputs: ["text"],
@@ -1258,7 +1255,7 @@
       "Copies the audio stream and writes updated metadata using FFmpeg, so the audio content is preserved. " +
       "The output is a new file; the original is never modified.",
         seoDescription:
-      "Copies the audio stream and writes updated metadata using FFmpeg, so the audio content is preserved. The output is a new file; the original is never",
+      "Copies the audio stream and writes updated metadata using FFmpeg, so the audio content is preserved. The output is a new file; the original is untouched.",
     keywords: ["id3 editor", "edit mp3 tags", "change song metadata", "tag editor"],
     options: [
       { key: "title", label: "Title", type: "text", value: "" },
@@ -1288,7 +1285,7 @@
       "Runs real loudness measurement (EBU R128 via FFmpeg loudnorm/ebur128) and basic RMS/peak analysis, " +
       "then reports whether the file meets a chosen platform target.",
         seoDescription:
-      "Runs real loudness measurement (EBU R128 via FFmpeg loudnorm/ebur128) and basic RMS/peak analysis, then reports whether the file meets a chosen platform",
+      "Runs real loudness measurement (EBU R128 via FFmpeg loudnorm/ebur128) and basic RMS/peak analysis, then reports whether the file meets a platform target.",
     keywords: ["lufs analyzer", "loudness meter", "true peak meter", "rms meter", "ebur128"],
     options: [
       { key: "target", label: "Compare to", type: "select", value: "-16", options: [ { value: "-14", label: "Streaming -14 LUFS" }, { value: "-16", label: "Podcast -16 LUFS" }, { value: "-23", label: "Broadcast -23 LUFS" } ] }
@@ -1334,7 +1331,7 @@
       "Computes a hash of the decoded audio (not just the bytes) so the same audio saved in two containers is detected. " +
       "Similar-sounding but different files are reported as distinct.",
         seoDescription:
-      "Computes a hash of the decoded audio (not just the bytes) so the same audio saved in two containers is detected. Similar-sounding but different files are",
+      "Hashes the decoded audio, not just the bytes, so the same audio saved in two containers is detected. Similar-sounding files are kept.",
     keywords: ["duplicate audio finder", "find duplicate songs", "audio hash", "dedupe audio"],
     options: [],
     outputs: ["text"],
