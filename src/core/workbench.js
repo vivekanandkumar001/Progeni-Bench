@@ -348,7 +348,7 @@
     if (!app) return;
     const tool = currentTool();
     if (!tool) return; // only implemented tool pages are tracked
-    const toolBox = app.querySelector(".toolbox");
+    const toolBox = app.querySelector(".toolbox, #itk-form, #atk, #atk-form, .tk-studio-shell");
     if (!toolBox || !toolBox.children.length) return;
     rememberRecentTool(tool);
 
@@ -586,7 +586,7 @@
     if (!/^\/(tools|image|audio)\/[^/]+\/?$/.test(location.pathname)) return;
     if (/^\/tools\/labels\/?$/.test(location.pathname)) return;
     const appEl = document.getElementById("app");
-    if (!appEl || !appEl.querySelector(".toolbox")) {
+    if (!appEl || !appEl.querySelector(".toolbox, #itk-form, #atk, #atk-form, .tk-studio-shell")) {
       // Lazy image/audio toolkits build their workspace after this script runs.
       if (autoMountAttempts++ < 25) setTimeout(autoMount, 400);
       return;
