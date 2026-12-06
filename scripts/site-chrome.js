@@ -3,7 +3,7 @@
  * search box and navigation never drift between the core, image and audio
  * builders again.
  */
-const { SITE_NAME, TOOLS, PARENT_URL, TAGLINE } = require('../src/config/site.config.js');
+const { SITE_NAME, TOOLS, PARENT_URL, TAGLINE, SUPPORT_URL } = require('../src/config/site.config.js');
 const imageConfig = require('../src/config/image-tools.config.js');
 const audioConfig = require('../src/config/audio-tools.config.js');
 const brand = require('./brand.js');
@@ -231,6 +231,14 @@ function footerLinksHtml(links) {
   return items.map(link => `<a href="${link.href}">${esc(link.label)}</a>`).join('\n    ');
 }
 
+/* Owner-controlled donation link. Renders nothing until SUPPORT_URL is set to
+   a real page, so the footer never ships a dead or placeholder link. */
+function supportLinkHtml() {
+  if (!SUPPORT_URL) return '';
+  const external = /^https?:\/\//i.test(SUPPORT_URL);
+  return `<a href="${esc(SUPPORT_URL)}"${external ? ' target="_blank" rel="noopener"' : ''}>Support us</a>`;
+}
+
 /**
  * Canonical site footer — one markup shape for every generated page so the
  * bottom of the page never drifts between hubs, tool pages and legal pages.
@@ -245,10 +253,11 @@ function footerLinksHtml(links) {
  */
 function siteFooter({ directory = null, links = FOOTER_LINKS } = {}) {
   const brandMark = `<div class="footer-brand"><img src="${brand.logo}" alt="" width="32" height="32"><span><strong>${esc(SITE_NAME)}</strong> — <a href="${PARENT_URL}" target="_blank" rel="noopener">A Progeni project</a> · ${esc(TAGLINE)}</span></div>`;
+  const supportLink = supportLinkHtml();
   return `<footer role="contentinfo">
   ${brandMark}
   <div class="footer-links">
-    ${footerLinksHtml(links)}
+    ${footerLinksHtml(links)}${supportLink ? `\n    ${supportLink}` : ''}
   </div>
   ${directory || ''}
 </footer>`;

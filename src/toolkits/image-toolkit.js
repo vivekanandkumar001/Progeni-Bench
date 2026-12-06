@@ -827,7 +827,7 @@
   async function sha256Hex(input) {
     const bytes = toBytes(input);
     const subtle = root && root.crypto && root.crypto.subtle;
-    if (!subtle) throw new Error("Web Crypto SHA-256 is unavailable in this browser.");
+    if (!subtle) throw new Error("Secure hashing (SHA-256) is unavailable in this browser. Use a modern browser (Chrome, Edge, Firefox or Safari) over HTTPS and try again. If it still fails, email support@progeni.live.");
     const digest = await subtle.digest("SHA-256", bytes);
     return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
   }
@@ -1041,7 +1041,7 @@
       UTIF.decodeImage(p.bytes.buffer, ifds[0]);
       const rgba = UTIF.toRGBA8(ifds[0]);
       const w = ifds[0].width, h = ifds[0].height;
-      if (!w || !h) throw new Error("The TIFF page reported no dimensions.");
+      if (!w || !h) throw new Error("This TIFF page is missing its dimensions, so it can't be processed. Re-save the file as PNG or JPEG and try again. If it still fails, email support@progeni.live.");
       if (w * h > LIMITS.maxPixels) throw new Error("Image exceeds the " + (LIMITS.maxPixels / 1e6) + "-megapixel limit.");
       const canvas = makeCanvas(w, h);
       const cx = ctx2d(canvas);
@@ -1076,7 +1076,7 @@
     }
     const w = drawable.width || drawable.naturalWidth;
     const h = drawable.height || drawable.naturalHeight;
-    if (!w || !h) throw new Error("The decoder returned no pixel dimensions.");
+    if (!w || !h) throw new Error("The browser decoded this image but returned no pixel dimensions. Re-save it as PNG or JPEG and try again. If it still fails, email support@progeni.live with the file type.");
     if (w > LIMITS.maxDimension || h > LIMITS.maxDimension) throw new Error("Image exceeds the " + LIMITS.maxDimension + " px dimension limit.");
     if (w * h > LIMITS.maxPixels) throw new Error("Image exceeds the " + (LIMITS.maxPixels / 1e6) + "-megapixel limit. Downscale it first.");
     p.drawable = drawable; p.width = w; p.height = h; p.pixels = w * h;
@@ -1195,7 +1195,7 @@
     }
     if (fmt === "webp") {
       const blob = await blobFromCanvas(canvas, "image/webp", q);
-      if (blob.type !== "image/webp") throw new Error("This browser cannot encode WebP.");
+      if (blob.type !== "image/webp") throw new Error("This browser can't encode WebP. Choose PNG or JPEG as the output format instead. If you need WebP, try a modern browser like Chrome or Edge.");
       return { blob, format: fmt, ext: "webp", mime: "image/webp" };
     }
     if (fmt === "avif") {
@@ -4260,7 +4260,7 @@
           if (pe) pe.textContent = res.metaBefore.hasExif ? "Found → Removed" : "None (clean)";
           if (pg) pg.textContent = res.metaBefore.hasGps ? "Found → Removed" : "None (safe)";
           if (pi) pi.textContent = res.metaBefore.hasIcc ? "Stripped" : "Clean";
-          if (po) po.textContent = res.metaAfter.exifRemoved ? "Verified Clean ✓" : "Notice: check codec";
+          if (po) po.textContent = res.metaAfter.exifRemoved ? "Verified Clean ✓" : "Metadata not verified · check the file before sharing · support@progeni.live";
         }
 
         if (dlOne) dlOne.disabled = false;

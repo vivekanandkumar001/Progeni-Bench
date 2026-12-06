@@ -17,6 +17,9 @@
   const SITE_SHORT = "Bench";
   const SITE_URL = "https://bench.progeni.live";
   const SUPPORT_EMAIL = "support@progeni.live";
+  // Donation/support page for the footer. Intentionally empty until a real
+  // page exists; the footer renders nothing while this is blank.
+  const SUPPORT_URL = "";
   const TAGLINE = "Small file jobs, done privately in your browser.";
   const LOCALE = "en-IN";
   // Date the public content was last reviewed. Used for schema dateModified,
@@ -1268,6 +1271,7 @@
     SITE_SHORT,
     SITE_URL,
     SUPPORT_EMAIL,
+    SUPPORT_URL,
     TAGLINE,
     LOCALE,
     LAST_UPDATED,

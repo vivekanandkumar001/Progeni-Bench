@@ -416,7 +416,9 @@
       case "mp3": return ["-c:a", "libmp3lame", "-b:a", br + "k"];
       case "m4a": return ["-c:a", "aac", "-b:a", br + "k", "-f", "ipod"];
       case "ogg": return ["-c:a", "libvorbis", "-b:a", br + "k"];
-      case "opus": return ["-c:a", "libopus", "-b:a", br + "k", "-f", "opus"];
+      // libopus only accepts 48/24/16/12/8 kHz. Pin its native 48 kHz so a
+      // 44.1 kHz decoded input is resampled instead of crashing the wasm encoder.
+      case "opus": return ["-c:a", "libopus", "-b:a", br + "k", "-ar", "48000", "-f", "opus"];
       case "flac": return ["-c:a", "flac"];
       case "aiff": return ["-c:a", "pcm_s16be", "-f", "aiff"];
       case "wav": return ["-c:a", "pcm_s16le"];
@@ -454,10 +456,13 @@
     const prep = await fileToWavBytes(file, ctx.onProgress);
     ctx.onProgress(35, "Encoding " + format.toUpperCase());
     const outName = "out." + extForFormat(format);
+    const requestedRate = o.sampleRate != null ? o.sampleRate : v.sampleRate;
     const args = ["-hide_banner", "-y", "-i", "in.wav"]
       .concat(o.filterArgs || [])
       .concat(ffmpegChannelArgs(o.channels != null ? o.channels : v.channels))
-      .concat(ffmpegSampleRateArgs(o.sampleRate != null ? o.sampleRate : v.sampleRate))
+      // Opus pins 48 kHz in ffmpegCodecArgs; never forward an unsupported -ar
+      // (the UI offers 22.05/44.1 kHz, which libopus cannot encode).
+      .concat(format === "opus" ? [] : ffmpegSampleRateArgs(requestedRate))
       .concat(ffmpegCodecArgs(format, o.bitrate != null ? o.bitrate : v.bitrate))
       .concat([outName]);
     const bytes = await ffRun(null, "in.wav", prep.bytes, args, outName);
