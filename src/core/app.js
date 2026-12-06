@@ -4258,6 +4258,11 @@ function route() {
     setActiveNav();
     return;
   }
+  // Hubs and guides are fully static documents; the SPA must not replace them.
+  if (p === "/pdf" || p === "/bookmarks" || p.startsWith("/guides/")) {
+    setActiveNav();
+    return;
+  }
   // The 404 document is static and must not be replaced by the homepage.
   if (p === "/404.html" || p === "/404") { return; }
   if (p.startsWith("/tools/")) {

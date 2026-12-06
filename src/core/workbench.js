@@ -455,8 +455,9 @@
     const app = document.getElementById("app");
     if (!app) return;
 
-    // LabelStudio owns its bespoke workbench shell
-    if (app.querySelector(".lbl-studio")) {
+    // LabelStudio owns its bespoke workbench shell. Other studios also carry
+    // the generic .lbl-studio layout class, so scope this to the labels route.
+    if (/^\/tools\/labels\/?$/.test(location.pathname) && app.querySelector(".lbl-studio")) {
       document.body.classList.add("pro-tool-page", "pro-workbench");
       ensureCss();
       return;
