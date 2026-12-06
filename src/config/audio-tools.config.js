@@ -147,7 +147,7 @@
       execution: "client",
       requiresFile: true,
       maxFiles: 1,
-      inputs: ["MP3", "WAV", "FLAC", "AAC/M4A", "OGG", "Opus", "AIFF", "AMR", "WMA"],
+      inputs: ["MP3", "WAV", "FLAC", "AAC/M4A", "OGG", "Opus", "AIFF"],
       outputs: ["audio"],
       privacy: CLIENT_PRIVACY,
     keywords: [],
@@ -192,7 +192,7 @@
     outputs: ["audio"],
     maxFiles: 1,
     howTo: [
-      "Add an MP3, WAV, FLAC, M4A, OGG, Opus, AIFF, AMR or WMA file. Bench decodes it and shows duration, sample rate and channels.",
+      "Add an MP3, WAV, FLAC, M4A, OGG, Opus or AIFF file. Bench decodes it and shows duration, sample rate and channels.",
       "Pick the output format. Choose a bitrate for lossy formats or a lower sample rate to save space.",
       "Run the converter. The engine is downloaded the first time and cached afterwards.",
       "Preview the result and download it. If the requested format is unavailable, Bench says so instead of faking the output."
@@ -201,7 +201,7 @@
       "MP3 output uses libmp3lame and AAC uses FFmpeg's encoder; both are lossy and re-encoding lossy audio again can add artefacts. Very long files are bounded by the 30-minute / 100 MB limits. The first conversion downloads the ~31 MB engine.",
     useCases: ["Turn a WAV recording into a small MP3.", "Convert an M4A voice memo to WAV for editing.", "Produce a FLAC master from a lossless source."],
     faq: [
-      { q: "Which formats can I convert between?", a: "MP3, WAV, FLAC, AAC/M4A, OGG Vorbis, Opus and AIFF in any direction the encoder supports, plus decoding of AMR, WMA, Speex and more." },
+      { q: "Which formats can I convert between?", a: "MP3, WAV, FLAC, AAC/M4A, OGG Vorbis, Opus and AIFF in any direction the encoder supports, plus any other format your browser can decode." },
       { q: "Why is the first conversion slow?", a: "The FFmpeg.wasm engine (~31 MB) is downloaded once and cached by your browser. Later conversions start instantly." },
       { q: "Does converting lose quality?", a: "Converting to WAV, FLAC or AIFF is lossless. Converting to MP3, AAC, OGG or Opus is lossy; converting lossy to lossy can add artefacts, so start from the best source you have." }
     ]

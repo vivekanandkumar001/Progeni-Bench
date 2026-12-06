@@ -116,11 +116,13 @@
     const bytesPerSample = bits / 8;
     const blockAlign = nch * bytesPerSample;
     const dataBytes = length * blockAlign;
-    const buffer = new ArrayBuffer(44 + dataBytes);
+    // IEEE float WAV needs a fact chunk for compatibility outside FFmpeg.
+    const factBytes = bits === 32 ? 12 : 0;
+    const buffer = new ArrayBuffer(44 + factBytes + dataBytes);
     const view = new DataView(buffer);
     function wstr(off, s) { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
     wstr(0, "RIFF");
-    view.setUint32(4, 36 + dataBytes, true);
+    view.setUint32(4, 36 + factBytes + dataBytes, true);
     wstr(8, "WAVE");
     wstr(12, "fmt ");
     view.setUint32(16, 16, true);
@@ -130,9 +132,14 @@
     view.setUint32(28, sampleRate * blockAlign, true);
     view.setUint16(32, blockAlign, true);
     view.setUint16(34, bits, true);
-    wstr(36, "data");
-    view.setUint32(40, dataBytes, true);
-    let off = 44;
+    wstr(36 + factBytes, "data");
+    view.setUint32(40 + factBytes, dataBytes, true);
+    if (bits === 32) {
+      wstr(36, "fact");
+      view.setUint32(40, 4, true);
+      view.setUint32(44, length, true);
+    }
+    let off = 44 + factBytes;
     if (bits === 32) {
       for (let i = 0; i < length; i++) {
         for (let c = 0; c < nch; c++) { view.setFloat32(off, clamp(num(ch[c][i], 0), -1, 1), true); off += 4; }
@@ -353,8 +360,17 @@
     const ff = await loadFFmpeg(onStatus);
     await ffWrite(ff, inputName, inputData);
     try {
-      await ffExec(ff, args);
+      const code = await ffExec(ff, args);
+      if (typeof code === "number" && code !== 0) {
+        throw new Error("The audio engine could not encode this file. Try another format or a smaller file.");
+      }
       return await ffRead(ff, outputName);
+    } catch (err) {
+      const msg = String(err && err.message || err);
+      if (/FS error|ErrnoError|memory access out of bounds|out of memory/i.test(msg)) {
+        throw new Error("The audio engine could not encode this file. Try another format or a smaller file.");
+      }
+      throw err;
     } finally {
       try { await ff.deleteFile(inputName); } catch (_) {}
       try { await ff.deleteFile(outputName); } catch (_) {}
@@ -452,6 +468,9 @@
     const file = ctx.files[0];
     const v = ctx.values || {};
     const format = o.format || v.format || "mp3";
+    if (["mp3", "wav", "m4a", "ogg", "opus", "flac", "aiff"].indexOf(format) < 0) {
+      throw new Error("Unsupported output format. Choose MP3, WAV, M4A, OGG, FLAC or AIFF.");
+    }
     ctx.onProgress(5, "Preparing audio");
     const prep = await fileToWavBytes(file, ctx.onProgress);
     ctx.onProgress(35, "Encoding " + format.toUpperCase());
@@ -486,8 +505,8 @@
     const res = await ffmpegTranscode(ctx, { format: "mp3", bitrate: v.bitrate || "128", channels: v.channels, sampleRate: v.sampleRate });
     const file = ctx.files[0];
     const saved = file.size - res.outputs[0].size;
-    const pct = file.size ? Math.round(saved / file.size * 100) : 0;
-    res.outputs[0].note = "MP3 " + formatBytes(res.outputs[0].size) + " - " + pct + "% smaller than " + formatBytes(file.size) + ".";
+    const pct = file.size ? Math.abs(Math.round(saved / file.size * 100)) : 0;
+    res.outputs[0].note = "MP3 " + formatBytes(res.outputs[0].size) + " - " + pct + "% " + (saved >= 0 ? "smaller" : "larger") + " than " + formatBytes(file.size) + ".";
     return res;
   }
   async function toWav(ctx) {
@@ -2067,7 +2086,8 @@
       const parts = field.dataset.show.split(":");
       const key = parts[0], vals = (parts[1] || "").split("|");
       const ctrl = formEl.querySelector('[data-opt="' + key + '"]');
-      const current = ctrl ? (ctrl.type === "checkbox" ? String(ctrl.checked) : ctrl.value) : "";
+      if (!ctrl) { field.hidden = false; return; }
+      const current = ctrl.type === "checkbox" ? String(ctrl.checked) : ctrl.value;
       field.hidden = vals.indexOf(current) < 0;
     });
   }
