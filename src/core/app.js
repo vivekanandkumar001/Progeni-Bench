@@ -68,10 +68,16 @@ function showClarityConsent() {
     if (choice === "accept") loadClarity();
   });
 }
+// Run non-critical UI work after the first paint so it never sits on the
+// critical rendering path (falls back to a timer where rIC is unsupported).
+function benchWhenIdle(fn) {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout: 2000 });
+  else setTimeout(fn, 0);
+}
 if (typeof window !== "undefined") {
   const choice = clarityChoice();
   if (choice === "accept") loadClarity();
-  else if (choice !== "reject") showClarityConsent();
+  else if (choice !== "reject") benchWhenIdle(showClarityConsent);
 }
 
 // Icon set: same Lucide-derived inline SVGs the static builders use.
@@ -1642,8 +1648,10 @@ function benchSearchMatches(index, query, limit) {
   if (!terms.length) return [];
   const scored = [];
   index.forEach(item => {
-    const name = benchNormalize(item.name);
-    const category = benchNormalize(item.category);
+    // Normalize each entry once, not once per keystroke: NFKD + regex over all
+    // 122 catalogue entries on every input event was pure repeat work.
+    const name = item.nameNorm !== undefined ? item.nameNorm : (item.nameNorm = benchNormalize(item.name));
+    const category = item.catNorm !== undefined ? item.catNorm : (item.catNorm = benchNormalize(item.category));
     let score = 0;
     for (const term of terms) {
       if (name.startsWith(term)) score += 8;
@@ -1824,7 +1832,13 @@ function initHomeCatalog() {
   let activeToolkit = "all";
   let activeCategory = "all";
 
-  const index = new Map(cards.map(card => [card, benchNormalize(`${card.dataset.search || ""} ${card.textContent}`)]));
+  // Built on first filter/search only: the initial unfiltered view matches
+  // every card, so normalizing 122 card texts at mount was wasted work.
+  let cardIndex = null;
+  const cardText = card => {
+    if (!cardIndex) cardIndex = new Map(cards.map(c => [c, benchNormalize(`${c.dataset.search || ""} ${c.textContent}`)]));
+    return cardIndex.get(card) || "";
+  };
   const countsByCategory = new Map();
   cards.forEach(card => {
     const key = card.dataset.category;
@@ -1859,18 +1873,10 @@ function initHomeCatalog() {
       }).join("");
   };
 
-  const render = () => {
-    const query = searchEl ? searchEl.value.trim() : "";
-    const terms = benchNormalize(query).split(/\s+/).filter(Boolean);
-    let visible = 0;
-    cards.forEach(card => {
-      const text = index.get(card) || "";
-      const matches = (activeToolkit === "all" || card.dataset.toolkit === activeToolkit)
-        && (activeCategory === "all" || card.dataset.category === activeCategory)
-        && terms.every(term => text.includes(term));
-      card.hidden = !matches;
-      if (matches) visible += 1;
-    });
+  // Recounting the category/toolkit sections is only needed after a filtered
+  // render actually hid cards.
+  let sectionsDirty = false;
+  const syncSections = () => {
     grid.querySelectorAll(".catalog-category").forEach(section => {
       const count = [...section.querySelectorAll(".tool-card")].filter(card => !card.hidden).length;
       section.hidden = count === 0;
@@ -1883,6 +1889,31 @@ function initHomeCatalog() {
       const label = section.querySelector(".catalog-group-count");
       if (label) label.textContent = `${count} ${count === 1 ? "tool" : "tools"}`;
     });
+  };
+
+  const render = () => {
+    const query = searchEl ? searchEl.value.trim() : "";
+    const terms = benchNormalize(query).split(/\s+/).filter(Boolean);
+    const unfiltered = activeToolkit === "all" && activeCategory === "all" && terms.length === 0;
+    let visible = 0;
+    if (unfiltered) {
+      // The pre-rendered catalogue already shows every card; just undo the
+      // effects of an earlier filter instead of rewriting all 122 cards.
+      cards.forEach(card => { if (card.hidden) card.hidden = false; });
+      if (sectionsDirty) { sectionsDirty = false; syncSections(); }
+      visible = total;
+    } else {
+      sectionsDirty = true;
+      cards.forEach(card => {
+        const text = cardText(card);
+        const matches = (activeToolkit === "all" || card.dataset.toolkit === activeToolkit)
+          && (activeCategory === "all" || card.dataset.category === activeCategory)
+          && terms.every(term => text.includes(term));
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      syncSections();
+    }
     const hasFilters = activeToolkit !== "all" || activeCategory !== "all" || !!query;
     if (countEl) {
       countEl.classList.toggle("is-filtered", hasFilters);
@@ -1960,7 +1991,8 @@ function initHomeCatalog() {
   if (initialQuery && searchEl) searchEl.value = initialQuery;
   renderChips();
   render();
-  benchRenderRecent();
+  // Below the fold and purely informational: paint the catalogue first.
+  benchWhenIdle(benchRenderRecent);
 }
 
 function setProToolShell(active, workbench = false, generic = false) {
@@ -2014,7 +2046,8 @@ function home() {
 
   const existingGrid = $("#grid");
   if (existingGrid) {
-    benchRenderRecent();
+    // initHomeCatalog() renders the recent list itself; calling it here too
+    // rebuilt the same DOM twice on every home mount.
     initHomeCatalog();
     return;
   }

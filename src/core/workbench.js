@@ -208,11 +208,176 @@
 
   function clearShellDom() {
     if (typeof document === "undefined") return;
-    document.querySelectorAll("#wb-topbar, #wb-guide-drawer").forEach(el => el.remove());
+    document.querySelectorAll("#wb-topbar, #wb-guide-drawer, #wb-retention").forEach(el => el.remove());
   }
 
   function escHtml(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  /* ------------------------------------------------------------------
+   * Privacy-first retention: recent tools + next-action links.
+   * All state lives in localStorage under one versioned key. Nothing is
+   * sent over the network, and only public tool metadata is stored:
+   * { slug, name, href, ts } - never file names, contents or user data.
+   * ------------------------------------------------------------------ */
+  const RECENT_TOOLS_KEY = "bench:recent-tools:v1";
+  const RECENT_TOOLS_MAX = 8;
+  const NEXT_ACTIONS_MAX = 2;
+
+  // localStorage throws in some privacy modes; a null store disables the
+  // module silently instead of surfacing an error to the visitor.
+  function toolStorage() {
+    try {
+      if (typeof localStorage === "undefined" || !localStorage) return null;
+      return localStorage;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isToolPath(href) {
+    return typeof href === "string" && /^\/(tools|image|audio)\/[a-z0-9][a-z0-9-]*\/$/.test(href);
+  }
+
+  function readRecentTools() {
+    const store = toolStorage();
+    if (!store) return [];
+    let raw;
+    try { raw = JSON.parse(store.getItem(RECENT_TOOLS_KEY) || "[]"); } catch (e) { return []; }
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    raw.forEach(item => {
+      if (out.length >= RECENT_TOOLS_MAX || !item || typeof item !== "object") return;
+      const href = typeof item.href === "string" ? item.href : "";
+      const slug = typeof item.slug === "string" ? item.slug.slice(0, 80) : "";
+      const name = typeof item.name === "string" ? item.name.slice(0, 80) : "";
+      if (!slug || !name || !isToolPath(href) || seen.has(href)) return;
+      seen.add(href);
+      out.push({ slug, name, href, ts: Number(item.ts) || 0 });
+    });
+    return out;
+  }
+
+  function writeRecentTools(list) {
+    const store = toolStorage();
+    if (!store) return false;
+    try {
+      store.setItem(RECENT_TOOLS_KEY, JSON.stringify(list.slice(0, RECENT_TOOLS_MAX)));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function rememberRecentTool(tool) {
+    if (!tool || !tool.slug || !tool.name || !isToolPath(tool.href)) return;
+    const next = readRecentTools().filter(item => item.href !== tool.href);
+    next.unshift({ slug: tool.slug, name: tool.name, href: tool.href, ts: Date.now() });
+    writeRecentTools(next);
+  }
+
+  // Registry lookup: core tools from SiteConfig, image/audio tools from their
+  // own configs. Toolkit entries are limited to implemented/experimental so
+  // deferred or unavailable pages are never tracked or suggested.
+  function toolCatalog(kind) {
+    const g = typeof globalThis !== "undefined" ? globalThis : {};
+    if (kind === "tools") {
+      const cfg = g.SiteConfig;
+      const list = cfg && Array.isArray(cfg.TOOLS) ? cfg.TOOLS : [];
+      return list
+        .filter(t => t && t.id && t.name)
+        .map(t => ({ slug: t.id, name: t.name, href: "/tools/" + t.id + "/", category: t.cat || "", categoryName: t.cat || "" }));
+    }
+    const cfg = kind === "image" ? g.ImageToolConfig : kind === "audio" ? g.AudioToolConfig : null;
+    if (!cfg) return [];
+    const list = Array.isArray(cfg.TOOLS) ? cfg.TOOLS : [];
+    const cats = Array.isArray(cfg.CATEGORIES) ? cfg.CATEGORIES : [];
+    const catName = id => {
+      const cat = cats.find(c => c && c.id === id);
+      return cat && cat.name ? cat.name : (id || "");
+    };
+    return list
+      .filter(t => t && (t.status === "implemented" || t.status === "experimental"))
+      .map(t => ({
+        slug: t.slug || t.id,
+        name: t.name,
+        href: "/" + kind + "/" + (t.slug || t.id) + "/",
+        category: t.category || "",
+        categoryName: catName(t.category)
+      }))
+      .filter(t => t.slug && t.name);
+  }
+
+  function currentTool() {
+    if (typeof location === "undefined" || !location) return null;
+    const match = String(location.pathname || "").match(/^\/(tools|image|audio)\/([^/]+)\/?$/);
+    if (!match) return null;
+    const kind = match[1];
+    const slug = match[2];
+    const entry = toolCatalog(kind).find(t => t.slug === slug);
+    if (!entry) return null;
+    return {
+      slug: entry.slug,
+      name: entry.name,
+      href: "/" + kind + "/" + entry.slug + "/",
+      kind,
+      category: entry.category,
+      categoryName: entry.categoryName
+    };
+  }
+
+  function nextActionTools(tool) {
+    if (!tool) return [];
+    const catalog = toolCatalog(tool.kind);
+    const picked = [];
+    const seen = new Set([tool.href]);
+    const push = entry => {
+      if (!entry || picked.length >= NEXT_ACTIONS_MAX || seen.has(entry.href)) return;
+      seen.add(entry.href);
+      picked.push(entry);
+    };
+    catalog.filter(entry => entry.category === tool.category).forEach(push);
+    // Fill up to 2 from the same toolkit when the category is very small.
+    catalog.forEach(push);
+    return picked;
+  }
+
+  function renderRetention(app) {
+    if (!app) return;
+    const tool = currentTool();
+    if (!tool) return; // only implemented tool pages are tracked
+    const toolBox = app.querySelector(".toolbox");
+    if (!toolBox || !toolBox.children.length) return;
+    rememberRecentTool(tool);
+
+    const next = nextActionTools(tool);
+    const nextHrefs = new Set(next.map(t => t.href));
+    const recent = readRecentTools().filter(t => t.href !== tool.href && !nextHrefs.has(t.href));
+    if (!recent.length && !next.length) return;
+
+    const nav = document.createElement("nav");
+    nav.className = "wb-retention";
+    nav.id = "wb-retention";
+    nav.setAttribute("aria-label", tool.categoryName ? "Tool shortcuts for " + tool.categoryName : "Tool shortcuts");
+    nav.innerHTML =
+      '<div class="wb-retention-group"' + (recent.length ? "" : " hidden") + ">" +
+        '<span class="wb-retention-label" id="wb-recent-label">Recent tools</span>' +
+        '<ul class="wb-retention-list" aria-labelledby="wb-recent-label">' +
+          recent.map(t => '<li><a class="wb-retention-chip" href="' + escHtml(t.href) + '">' + escHtml(t.name) + "</a></li>").join("") +
+        "</ul>" +
+      "</div>" +
+      '<div class="wb-retention-group wb-retention-group--next"' + (next.length ? "" : " hidden") + ">" +
+        '<span class="wb-retention-label" id="wb-next-label">Next action</span>' +
+        '<ul class="wb-retention-list" aria-labelledby="wb-next-label">' +
+          next.map(t => '<li><a class="wb-retention-chip wb-retention-chip--next" href="' + escHtml(t.href) + '">' + escHtml(t.name) + '<span class="wb-retention-arrow" aria-hidden="true">&rarr;</span></a></li>').join("") +
+        "</ul>" +
+      "</div>";
+
+    const topbar = app.querySelector("#wb-topbar");
+    if (topbar && topbar.parentNode === app) app.insertBefore(nav, topbar.nextSibling);
+    else app.insertBefore(nav, app.firstChild);
   }
 
   function arrangeWorkspace(app) {
@@ -353,6 +518,8 @@
         });
       }
     }
+
+    renderRetention(app);
 
     if (guideNodes.length) {
       const drawer = document.createElement("div");

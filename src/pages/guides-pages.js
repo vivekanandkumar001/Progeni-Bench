@@ -243,8 +243,226 @@ function cleanBookmarksGuide() {
   };
 }
 
-function allGuides() {
-  return [translatePdfGuide(), placeholderSizesGuide(), cleanBookmarksGuide()];
+/* ------------------------------------------------------------------ guide 4 */
+function compressImageGuide() {
+  const faq = [
+    {
+      q: 'Does compressing an image reduce quality?',
+      a: 'Lossy formats such as JPEG and WebP trade some detail for size; PNG stays lossless but shrinks less. Preview the result and compare the before/after sizes before you download.'
+    },
+    {
+      q: 'Can I compress to an exact size like 20 KB or 100 KB?',
+      a: 'Yes. Use Compress to Size when a form has a maximum limit - it searches for settings that stay under your target while keeping quality as high as the limit allows.'
+    },
+    {
+      q: 'Are my images uploaded to a server?',
+      a: 'No. Decoding, resizing and re-encoding all happen in your browser, so the files never leave your device.'
+    }
+  ];
+  return {
+    pageId: 'guides/compress-image-without-uploading',
+    title: 'Compress Images Without Uploading Them | Bench',
+    desc: 'Reduce image size in KB for free without uploading: compress JPEG, PNG, WebP and AVIF locally, hit a target size, and resize when a limit is strict.',
+    h1: 'How to Compress an Image Without Uploading It',
+    faq,
+    body: `
+      ${quickAnswer('Open <a href="/image/compress/">Compress &amp; Optimize</a>, drop your images and pick a quality level or output format. If a form gives you a maximum size, use <a href="/image/compress-to-size/">Compress to Size</a>; if the dimensions are too large, resize first with <a href="/image/resize/">Resize &amp; Prepare</a>. Everything runs in your browser, so nothing is uploaded.')}
+      <p class="hub-lede">Most &quot;compress image online&quot; sites upload your file to a server first. This workflow re-encodes the image locally and shows the real before and after size.</p>
+
+      <h2>What compression actually changes</h2>
+      <p>Compression is a trade between three things: quality, format and pixel dimensions. Re-encoding a JPEG or WebP at a lower quality usually saves the most space; PNG stays lossless but shrinks less; and cutting the width and height often beats every quality slider.</p>
+      <ul class="key-facts">
+        <li><strong>Upload:</strong> none - files are decoded and re-encoded inside your browser tab.</li>
+        <li><strong>Input formats:</strong> JPEG, PNG, WebP and AVIF.</li>
+        <li><strong>Batch:</strong> several files at once, processed one at a time.</li>
+        <li><strong>Target size:</strong> supported by Compress to Size for limits like 20 KB, 50 KB, 100 KB or 1 MB.</li>
+        <li><strong>Reversible?</strong> No - lossy output cannot recover the discarded detail, so keep the originals.</li>
+      </ul>
+
+      <h2>Compress a batch in your browser</h2>
+      <ol>
+        <li>Open <a href="/image/compress/">Compress &amp; Optimize</a>.</li>
+        <li>Drop one or more images into the tool.</li>
+        <li>Choose an output format and quality level.</li>
+        <li>Check the before/after size and the percentage saved for each file.</li>
+        <li>Download the results individually or as a batch.</li>
+      </ol>
+
+      <h2>Hit a strict size limit</h2>
+      <p>Upload forms often cap photos at 20 KB, 50 KB, 100 KB or 1 MB. <a href="/image/compress-to-size/">Compress to Size</a> searches for settings that stay under your target instead of you guessing at the quality slider. If the target is very small, resize first - fewer pixels leaves more room for quality.</p>
+
+      <h2>Resize before you compress</h2>
+      <p>A 4000 px photo displayed at 800 px is wasting bytes. Use <a href="/image/resize/">Resize &amp; Prepare</a> to set exact dimensions or a percentage, then compress the smaller image. For responsive sites, <a href="/image/srcset/">Responsive srcset Generator</a> exports several widths in one pass.</p>
+
+      <h2>Check what you got</h2>
+      <p>If a file refuses to shrink or looks wrong afterwards, <a href="/image/inspection/">Image Inspector</a> reports its real format, dimensions, transparency and a compression recommendation before you try again.</p>
+      ${faqBlock(faq)}
+      ${linkList([
+        ['Compress & Optimize', '/image/compress/'],
+        ['Compress to Size', '/image/compress-to-size/'],
+        ['Resize & Prepare', '/image/resize/'],
+        ['Responsive srcset Generator', '/image/srcset/'],
+        ['Image Inspector', '/image/inspection/']
+      ])}
+    `
+  };
 }
 
-module.exports = { allGuides, translatePdfGuide, placeholderSizesGuide, cleanBookmarksGuide };
+/* ------------------------------------------------------------------ guide 5 */
+function audioFormatsGuide() {
+  const faq = [
+    {
+      q: 'Does converting MP3 to WAV restore quality?',
+      a: 'No. WAV is uncompressed, but it cannot bring back detail an MP3 already discarded. Convert from the best source you still have.'
+    },
+    {
+      q: 'Which format should I use for editing?',
+      a: 'WAV or FLAC - both are lossless. MP3 is fine for listening and sharing, but it adds artefacts every time you re-encode.'
+    },
+    {
+      q: 'Is my audio uploaded anywhere?',
+      a: 'No. Decoding and encoding run in your browser; the converter engine is downloaded once and cached, and your audio stays on your device.'
+    }
+  ];
+  return {
+    pageId: 'guides/convert-audio-formats-guide',
+    title: 'MP3 to WAV and WAV to MP3: Converter Guide | Bench',
+    desc: 'Convert MP3 to WAV and WAV to MP3 in your browser, choose the right format for editing or sharing, and compress audio when the file is too large.',
+    h1: 'How to Convert Audio Formats: MP3, WAV, FLAC and More',
+    faq,
+    body: `
+      ${quickAnswer('Open the <a href="/audio/convert/">Audio Converter</a>, add your file and pick an output format. Use <a href="/audio/to-wav/">Audio to WAV</a> when an editor needs uncompressed audio, <a href="/audio/to-mp3/">Audio to MP3</a> for a small shareable file, or <a href="/audio/compress/">Compress Audio</a> when you only need a smaller size. Everything is processed in your browser.')}
+      <p class="hub-lede">&quot;Audio converter&quot; covers two different jobs: changing the format and shrinking the file. Knowing which one you need avoids quality loss you cannot undo.</p>
+
+      <h2>Which format when</h2>
+      <ul class="key-facts">
+        <li><strong>WAV / FLAC / AIFF:</strong> lossless - best for editing, mixing and archiving.</li>
+        <li><strong>MP3 / AAC / OGG / Opus:</strong> lossy - best for sharing, podcasts and small files.</li>
+        <li><strong>MP3 to WAV:</strong> the file gets much larger, but no detail comes back.</li>
+        <li><strong>WAV to MP3:</strong> the file gets much smaller, with some quality loss.</li>
+        <li><strong>Privacy:</strong> decoding and encoding run locally; audio is never uploaded.</li>
+      </ul>
+
+      <h2>Convert MP3 to WAV</h2>
+      <ol>
+        <li>Open <a href="/audio/to-wav/">Audio to WAV</a>.</li>
+        <li>Add the MP3 (or any supported format).</li>
+        <li>Export the uncompressed PCM WAV.</li>
+        <li>Use it in your editor, then keep the original MP3 for listening.</li>
+      </ol>
+      <p>Convert only when a tool demands WAV. It plays everywhere and edits cleanly, but it is roughly 10 MB per minute of stereo 44.1 kHz audio.</p>
+
+      <h2>Convert WAV to MP3</h2>
+      <ol>
+        <li>Open <a href="/audio/to-mp3/">Audio to MP3</a>.</li>
+        <li>Add the WAV file.</li>
+        <li>Pick a bitrate - 128 kbps is fine for speech, 192-320 kbps for music.</li>
+        <li>Export and listen to the result before deleting the WAV.</li>
+      </ol>
+
+      <h2>Shrink an audio file further</h2>
+      <p><a href="/audio/compress/">Compress Audio</a> lowers the bitrate without changing the container format, which is the simplest way to get an email or upload under a limit. For general format changes, <a href="/audio/convert/">Audio Converter</a> handles MP3, WAV, FLAC, AAC/M4A, OGG, Opus and AIFF in one place.</p>
+
+      <h2>Quality rules that actually matter</h2>
+      <ul>
+        <li>Never convert lossy to lossy twice - each pass adds artefacts.</li>
+        <li>Start from the best source you have, not from an already-compressed copy.</li>
+        <li>If size matters but quality cannot change, use a lossless codec such as FLAC instead of WAV.</li>
+      </ul>
+      ${faqBlock(faq)}
+      ${linkList([
+        ['Audio Converter', '/audio/convert/'],
+        ['Audio to MP3', '/audio/to-mp3/'],
+        ['Audio to WAV', '/audio/to-wav/'],
+        ['Compress Audio', '/audio/compress/'],
+        ['Audio to FLAC', '/audio/to-flac/']
+      ])}
+    `
+  };
+}
+
+/* ------------------------------------------------------------------ guide 6 */
+function pdfPageManagerGuide() {
+  const faq = [
+    {
+      q: 'Does merging PDFs upload my files?',
+      a: 'No. Pages are read, rearranged and written in your browser; the PDFs never leave your device.'
+    },
+    {
+      q: 'Can I reorder pages across different PDFs?',
+      a: 'Yes. Merge the files first, then reorder the combined pages before exporting.'
+    },
+    {
+      q: 'Can I translate a PDF after editing it?',
+      a: 'Yes. Export the edited PDF, then open the PDF Translator - enable OCR first if the document is a scan.'
+    }
+  ];
+  return {
+    pageId: 'guides/pdf-page-manager-guide',
+    title: 'Merge, Split and Reorder PDF Pages | Bench',
+    desc: 'Manage PDF pages in one place: merge several documents, split one file, reorder, rotate or delete pages, then translate the PDF or add images.',
+    h1: 'How to Merge, Split and Reorder PDF Pages',
+    faq,
+    body: `
+      ${quickAnswer('Open the <a href="/tools/pdf-page-manager/">PDF Page Manager</a>, add one or more PDFs, then merge, split, reorder, rotate or delete pages and export a new file. To translate the result, send it through the <a href="/tools/pdf-translator/">PDF Translator</a>; to add scanned images, use <a href="/image/image-to-pdf/">Image to PDF</a>. All processing happens in your browser.')}
+      <p class="hub-lede">Page management is usually a chain of small edits: combine two files, drop a blank page, move a chapter, export. Doing it in one place avoids re-uploading the same document to five sites.</p>
+
+      <h2>Merge several PDFs</h2>
+      <ol>
+        <li>Open the <a href="/tools/pdf-page-manager/">PDF Page Manager</a>.</li>
+        <li>Add each PDF you want to combine.</li>
+        <li>Arrange the files in the order you want.</li>
+        <li>Export one merged PDF.</li>
+      </ol>
+
+      <h2>Split one PDF</h2>
+      <p>Load the document, select the page range you want to keep or extract, and export it as a separate file. Splitting is the fastest way to remove a confidential section before sharing the rest.</p>
+
+      <h2>Reorder, rotate and delete pages</h2>
+      <ol>
+        <li>Drag pages into the right order.</li>
+        <li>Rotate scans that came in sideways.</li>
+        <li>Delete blank pages or duplicates.</li>
+        <li>Review the thumbnails, then export.</li>
+      </ol>
+
+      <h2>Translate or rebuild the result</h2>
+      <p>After editing, the <a href="/tools/pdf-translator/">PDF Translator</a> can translate the document while keeping its layout - enable OCR for scanned pages. If you only have page images, turn them into a PDF first with <a href="/image/image-to-pdf/">Image to PDF</a> and then manage the pages normally.</p>
+
+      <h2>What stays on your device</h2>
+      <ul class="key-facts">
+        <li><strong>PDF files:</strong> parsed and rewritten locally - never uploaded.</li>
+        <li><strong>Translation:</strong> only extracted text leaves the browser, and only when on-device translation is unavailable.</li>
+        <li><strong>Export:</strong> the final PDF is generated on your device.</li>
+      </ul>
+      ${faqBlock(faq)}
+      ${linkList([
+        ['PDF Page Manager', '/tools/pdf-page-manager/'],
+        ['PDF Translator', '/tools/pdf-translator/'],
+        ['Image to PDF', '/image/image-to-pdf/'],
+        ['PDF tools hub', '/pdf/']
+      ])}
+    `
+  };
+}
+
+function allGuides() {
+  return [
+    translatePdfGuide(),
+    placeholderSizesGuide(),
+    cleanBookmarksGuide(),
+    compressImageGuide(),
+    audioFormatsGuide(),
+    pdfPageManagerGuide()
+  ];
+}
+
+module.exports = {
+  allGuides,
+  translatePdfGuide,
+  placeholderSizesGuide,
+  cleanBookmarksGuide,
+  compressImageGuide,
+  audioFormatsGuide,
+  pdfPageManagerGuide
+};

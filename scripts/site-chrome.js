@@ -217,7 +217,10 @@ const FOOTER_LINKS = [
   { href: '/contact/', label: 'Contact' },
   { href: '/guides/translate-pdf-privately/', label: 'PDF guide' },
   { href: '/guides/placeholder-image-sizes/', label: 'Size guide' },
-  { href: '/guides/clean-duplicate-bookmarks/', label: 'Bookmark guide' }
+  { href: '/guides/clean-duplicate-bookmarks/', label: 'Bookmark guide' },
+  { href: '/guides/compress-image-without-uploading/', label: 'Compress guide' },
+  { href: '/guides/convert-audio-formats-guide/', label: 'Audio guide' },
+  { href: '/guides/pdf-page-manager-guide/', label: 'PDF pages guide' }
 ];
 
 /* Legal / trust pages. Tool pages already surface related tools in their body,
