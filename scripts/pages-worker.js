@@ -395,6 +395,33 @@ export default {
         headers: { Allow: "POST, OPTIONS" }
       });
     }
+    // Pure liveness probe: no Redis, no DeepL, no env secrets, no external fetch.
+    if (url.pathname === "/api/health" || url.pathname === "/api/health/") {
+      if (request.method === "GET" || request.method === "HEAD") {
+        const headers = {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff"
+        };
+        const body = request.method === "HEAD"
+          ? null
+          : JSON.stringify({ ok: true, service: "progeni-bench", time: new Date().toISOString() });
+        return new Response(body, { status: 200, headers });
+      }
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Allow": "GET, HEAD, OPTIONS",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: { Allow: "GET, HEAD, OPTIONS", "Cache-Control": "no-store" }
+      });
+    }
     // FFmpeg core wasm is ~31 MB, above the 25 MiB Cloudflare Pages file limit,
     // so it is proxied on demand and cached at the edge instead of uploaded.
     if (url.pathname === "/vendor/ffmpeg/ffmpeg-core.wasm") {
