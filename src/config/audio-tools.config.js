@@ -81,7 +81,7 @@
     { value: "wav", label: "WAV (.wav)" },
     { value: "m4a", label: "M4A / AAC (.m4a)" },
     { value: "ogg", label: "OGG Vorbis (.ogg)" },
-    { value: "opus", label: "Opus (.opus)" },
+    /* Opus output hidden: libopus crashes in the current wasm build. */
     { value: "flac", label: "FLAC (.flac)" },
     { value: "aiff", label: "AIFF (.aiff)" }
   ];
@@ -357,7 +357,7 @@
       "Ogg Vorbis and Opus are royalty-free formats widely used on the web, in games and in open-source software. Opus gives excellent quality at low bitrates.",
     keywords: ["audio to ogg", "convert to opus", "vorbis encoder", "ogg converter"],
     options: [
-      { key: "codec", label: "Codec", type: "select", value: "vorbis", options: [ { value: "vorbis", label: "Vorbis (.ogg)" }, { value: "opus", label: "Opus (.opus)" } ] },
+      { key: "codec", label: "Codec", type: "select", value: "vorbis", options: [ { value: "vorbis", label: "Vorbis (.ogg)" } ] },
       bitrateOption(), channelsOption()
     ],
     outputs: ["audio"],
