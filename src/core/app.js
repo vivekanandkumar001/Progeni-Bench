@@ -30,14 +30,48 @@ const {
   TOOLS
 } = (typeof window !== "undefined" && window.SiteConfig) ? window.SiteConfig : (typeof require === "function" ? require("../config/site.config.js") : {});
 
-// Initialize Microsoft Clarity (Heatmaps & Session Recording) if configured
-if (typeof window !== "undefined" && CLARITY_ID && !window.__clarity_loaded) {
+// Microsoft Clarity (heatmaps & session recording) loads only after explicit
+// consent. The choice is remembered locally and the tools work either way.
+const CLARITY_CONSENT_KEY = "bench-clarity-consent";
+function clarityChoice() {
+  try { return window.localStorage.getItem(CLARITY_CONSENT_KEY); } catch (e) { return null; }
+}
+function loadClarity() {
+  if (!CLARITY_ID || window.__clarity_loaded) return;
   window.__clarity_loaded = true;
   (function(c,l,a,r,i,t,y){
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
     t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
   })(window, document, "clarity", "script", CLARITY_ID);
+}
+function showClarityConsent() {
+  if (typeof document === "undefined" || document.getElementById("clarity-consent")) return;
+  const el = document.createElement("div");
+  el.id = "clarity-consent";
+  el.className = "consent-banner";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Analytics consent");
+  el.innerHTML =
+    '<p>We use Microsoft Clarity for anonymous usage analytics to improve the site. Accept or reject it - every tool works either way. <a href="/privacy/">Privacy Policy</a></p>' +
+    '<div class="consent-actions">' +
+    '<button type="button" class="btn secondary btn-sm" data-consent="reject">Reject</button>' +
+    '<button type="button" class="btn btn-sm" data-consent="accept">Accept</button>' +
+    '</div>';
+  document.body.appendChild(el);
+  el.addEventListener("click", function (event) {
+    const btn = event.target.closest("[data-consent]");
+    if (!btn) return;
+    const choice = btn.getAttribute("data-consent");
+    try { window.localStorage.setItem(CLARITY_CONSENT_KEY, choice); } catch (e) {}
+    el.remove();
+    if (choice === "accept") loadClarity();
+  });
+}
+if (typeof window !== "undefined") {
+  const choice = clarityChoice();
+  if (choice === "accept") loadClarity();
+  else if (choice !== "reject") showClarityConsent();
 }
 
 // Icon set: same Lucide-derived inline SVGs the static builders use.
