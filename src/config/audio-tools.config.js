@@ -574,7 +574,7 @@
       "Combines files end to end, resampling and re-encoding to a single consistent output." +
       "",
         seoDescription:
-      "Combines files end to end, resampling and re-encoding to a single consistent output in the format you choose.",
+      "Combines files end to end, resampling and re-encoding to a single consistent output in the format you choose, with no upload.",
     keywords: ["audio joiner", "merge audio", "combine mp3", "audio merger", "concatenate audio"],
     options: [
       formatOption(), bitrateOption()
@@ -753,7 +753,7 @@
     summary: "Repeat a section of audio a chosen number of times to build a smooth loop.",
     description: "Takes a selection and repeats it N times to build a loop.",
         seoDescription:
-      "Repeat a chosen section of audio a set number of times to build a loop, then export it in your chosen format.",
+      "Repeat a chosen section of audio a set number of times to build a loop, then export it in your chosen format with no upload.",
     keywords: ["loop maker", "repeat audio", "create loop", "audio loop"],
     options: [
       { key: "start", label: "Start (seconds)", type: "number", value: 0, min: 0, step: 0.01 },
