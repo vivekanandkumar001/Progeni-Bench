@@ -214,7 +214,10 @@ const FOOTER_LINKS = [
   { href: '/about/', label: 'About' },
   { href: '/privacy/', label: 'Privacy' },
   { href: '/terms/', label: 'Terms' },
-  { href: '/contact/', label: 'Contact' }
+  { href: '/contact/', label: 'Contact' },
+  { href: '/guides/translate-pdf-privately/', label: 'PDF guide' },
+  { href: '/guides/placeholder-image-sizes/', label: 'Size guide' },
+  { href: '/guides/clean-duplicate-bookmarks/', label: 'Bookmark guide' }
 ];
 
 /* Legal / trust pages. Tool pages already surface related tools in their body,

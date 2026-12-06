@@ -177,6 +177,9 @@
 - Audio Studio (https://bench.progeni.live/audio/studio/): Batch audio workspace for trimming, converting and cleaning files in the browser.
 - PDF Tools Hub (https://bench.progeni.live/pdf/): All PDF tools - translator, page manager and image-to-PDF.
 - Bookmark Tools Hub (https://bench.progeni.live/bookmarks/): Bookmark cleaner and reading-list manager in one place.
+- Guide: Translate a PDF privately (https://bench.progeni.live/guides/translate-pdf-privately/): What leaves your device and how to translate scanned PDFs.
+- Guide: Placeholder image sizes (https://bench.progeni.live/guides/placeholder-image-sizes/): Common sizes for OG, YouTube, Instagram, favicons and ad slots.
+- Guide: Clean duplicate bookmarks (https://bench.progeni.live/guides/clean-duplicate-bookmarks/): Export, dedupe and re-import bookmarks.html in Chrome, Firefox, Edge or Safari.
 
 ## Primary Contact & Publisher Information
 - Publisher: Progeni (https://progeni.live)

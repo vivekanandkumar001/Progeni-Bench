@@ -9,6 +9,7 @@ const imagePages = require('../src/pages/image-pages.js');
 const audioConfig = require('../src/config/audio-tools.config.js');
 const audioPages = require('../src/pages/audio-pages.js');
 const hubsPages = require('../src/pages/hubs-pages.js');
+const guidesPages = require('../src/pages/guides-pages.js');
 const { siteHeader, siteFooter } = require('./site-chrome.js');
 const brand = require('./brand.js');
 const icons = require('../src/core/icons.js');
@@ -1014,6 +1015,9 @@ function generateSitemapXml() {
     { loc: `${SITE_URL}/contact/`, lastmod: LAST_UPDATED },
   { loc: `${SITE_URL}/pdf/`, lastmod: LAST_UPDATED },
   { loc: `${SITE_URL}/bookmarks/`, lastmod: LAST_UPDATED },
+  { loc: `${SITE_URL}/guides/translate-pdf-privately/`, lastmod: LAST_UPDATED },
+  { loc: `${SITE_URL}/guides/placeholder-image-sizes/`, lastmod: LAST_UPDATED },
+  { loc: `${SITE_URL}/guides/clean-duplicate-bookmarks/`, lastmod: LAST_UPDATED },
     { loc: `${SITE_URL}/image/`, lastmod: TOOLKIT_UPDATED.image },
     { loc: `${SITE_URL}/image/studio/`, lastmod: TOOLKIT_UPDATED.image },
     ...imagePages.IMPLEMENTED.map(t => ({ loc: `${SITE_URL}/image/${t.slug}/`, lastmod: TOOLKIT_UPDATED.image })),
@@ -1218,8 +1222,8 @@ const contactHtml = generateStaticPageHtml('contact', `Contact Us: ${SITE_NAME} 
 if (!fs.existsSync(path.join(distDir, 'contact'))) fs.mkdirSync(path.join(distDir, 'contact'), { recursive: true });
 fs.writeFileSync(path.join(distDir, 'contact', 'index.html'), contactHtml, 'utf8');
 
-// 3b. Build the PDF and bookmarks intent hubs
-[hubsPages.pdfHub(), hubsPages.bookmarksHub()].forEach(hub => {
+// 3b. Build the PDF and bookmarks intent hubs and the long-form guides
+[hubsPages.pdfHub(), hubsPages.bookmarksHub(), ...guidesPages.allGuides()].forEach(hub => {
   const hubHtml = generateStaticPageHtml(hub.pageId, hub.title, hub.desc, hub.h1, hub.body)
     .replace('</head>', '<link rel="stylesheet" href="/hubs.css"></head>');
   const hubDir = path.join(distDir, hub.pageId);
