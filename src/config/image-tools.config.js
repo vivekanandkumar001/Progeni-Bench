@@ -1417,6 +1417,13 @@
       "Download and drop it into a layout or prototype."
     ],
     limitations: "The SVG is a simple rectangle and text, not a photograph or a design template. The PNG is rendered at the requested size and can become large at very high dimensions. Text uses the browser's sans-serif font, so exact brand typography is not guaranteed.",
+    faq: [
+      { q: "Are generated images uploaded anywhere?", a: "No. The image is generated in your browser from your settings; nothing is uploaded to Bench or any third party." },
+      { q: "Should I download SVG or PNG?", a: "Choose SVG when the image must stay sharp at any scale or you need a tiny file. Choose PNG when the target tool, email client or platform expects a raster image." },
+      { q: "What sizes can I generate?", a: "Any width and height the tool accepts - type exact pixels for mockups, ad slots, OG cards or wireframes. Very large PNGs can be heavy, so prefer SVG at high dimensions." },
+      { q: "Is it free and do I need an account?", a: "Yes, it is free with no account, no signup and no watermark on the generated image." },
+      { q: "Can I change the label and colours?", a: "Yes. Set the background colour, text colour and the centred label text before generating." }
+    ],
     useCases: ["Reserve layout space while a photo is pending.", "Create a mockup image of the right ratio.", "Generate a labelled test asset."]
   }));
 

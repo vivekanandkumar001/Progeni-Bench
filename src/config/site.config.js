@@ -755,8 +755,9 @@
     "cat": "Files",
     "name": "Chrome Bookmark Cleaner",
     "keyword": "Chrome Bookmark Cleaner",
+    "seoTitle": "Bookmark Cleaner: Remove Duplicate Bookmarks | Bench",
     "desc": "Remove duplicate bookmarks from exported bookmarks.html. Folders and their order stay intact, and the file is parsed locally.",
-    "seoDesc": "Clean and deduplicate browser bookmark HTML files in your browser. Remove duplicate URLs from Chrome and Firefox exports with zero uploads.",
+    "seoDesc": "Clean your bookmarks online: import a bookmarks.html export from Chrome, Firefox or Edge and remove duplicate URLs while folders and order stay intact.",
     "whatItDoes": "Parses exported Netscape Bookmark HTML files from Chrome, Firefox, Safari, or Edge, and removes duplicate URLs while keeping folders and their original order intact. The file is processed locally in your browser, so nothing is uploaded.",
     "howToUse": [
       "Export your browser bookmarks as an HTML file from Chrome or Firefox bookmark manager.",
@@ -787,6 +788,14 @@
       {
         "q": "What happens to duplicates, folders and ordering?",
         "a": "Duplicate URL entries are removed, while folder names, folder hierarchy and the original bookmark order are preserved."
+      },
+      {
+        "q": "Does it check whether my bookmarks still work?",
+        "a": "No. It only removes duplicate URLs; it does not test link health or fetch remote pages, so it cannot tell whether a saved bookmark is still reachable."
+      },
+      {
+        "q": "How do I get the cleaned file back into Chrome?",
+        "a": "Open Chrome's bookmark manager, choose Import bookmarks, and select the cleaned HTML file. Imported items usually land in an 'Imported' folder that you can merge into your bookmarks bar."
       }
     ]
   },
@@ -1198,6 +1207,18 @@
       {
         "q": "Can scanned documents be translated?",
         "a": "Yes, when local OCR is enabled and the required language data is available. OCR may be incomplete for low-quality scans, handwriting and image-heavy pages."
+      },
+      {
+        "q": "Is PDF translation fully offline?",
+        "a": "Not always. On Chrome 138+ translation can run on your device. On other browsers only the extracted text is sent to DeepL (or Google Translate as a fallback); the PDF itself never leaves your browser."
+      },
+      {
+        "q": "Does it keep the original layout and links?",
+        "a": "It aims to keep the layout with the available layout options, but complex layouts, tables and links may not be preserved perfectly. Always review the downloaded PDF."
+      },
+      {
+        "q": "What is the maximum file size?",
+        "a": "Up to 15 MB per PDF with a translation character limit per job. For large documents, translate page ranges instead of the whole file."
       }
     ]
   });
