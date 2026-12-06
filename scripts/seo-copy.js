@@ -88,7 +88,7 @@
 
   function trimIncompleteTail(text) {
     let value = clean(text);
-    const dangling = /\s+(?:a|an|and|the|with|from|to|of|for|built|[a-z])$/i;
+    const dangling = /\s+(?:a|an|and|or|the|with|from|to|of|for|in|on|at|by|as|built|[a-z])$/i;
     while (dangling.test(value)) {
       value = value.replace(dangling, "").replace(/[\s,;:]+$/, "");
     }

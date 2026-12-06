@@ -176,7 +176,7 @@
 
     icon: "🔄",
     name: "Audio Converter",
-    seoTitle: "MP3 to WAV, WAV to MP3 Converter | Bench",
+    seoTitle: "Audio Converter: MP3, WAV, FLAC, M4A | Bench",
     seoDescription: "Convert MP3, WAV, FLAC, M4A, OGG, Opus and AIFF in your browser with a real encoder, adjustable bitrate control and no file upload.",
     category: "convert",
     handler: "convert",
@@ -209,6 +209,7 @@
 
   TOOLS.push(T({
     id: "compress",
+    seoTitle: "Audio Compressor: Reduce File Size | Bench",
 
     icon: "🗜️",
     name: "Audio Compressor",
@@ -237,6 +238,7 @@
 
   TOOLS.push(T({
     id: "to-wav",
+    seoTitle: "MP3 to WAV Converter: Free Online | Bench",
 
     icon: "🌊",
     name: "Audio to WAV",
@@ -263,6 +265,7 @@
 
   TOOLS.push(T({
     id: "to-mp3",
+    seoTitle: "WAV to MP3 Converter: Free Online | Bench",
 
     icon: "🎵",
     name: "Audio to MP3",
@@ -289,6 +292,7 @@
 
   TOOLS.push(T({
     id: "to-flac",
+    seoTitle: "FLAC Converter: Lossless Audio | Bench",
 
     icon: "🎼",
     name: "Audio to FLAC",
@@ -300,7 +304,7 @@
       "FLAC stores every sample of the original with lossless compression, so it is typically " +
       "40-60% smaller than WAV while remaining a perfect copy of the source audio.",
         seoDescription:
-      "FLAC stores every sample losslessly, so it is typically 40-60% smaller than WAV while remaining a perfect copy.",
+      "FLAC stores every sample losslessly, so it is typically 40-60% smaller than WAV while remaining a perfect copy of the audio.",
     keywords: ["audio to flac", "convert to flac", "lossless audio", "wav to flac"],
     options: [channelsOption(), sampleRateOption()],
     outputs: ["audio"],
@@ -315,6 +319,7 @@
 
   TOOLS.push(T({
     id: "to-m4a",
+    seoTitle: "M4A Converter: AAC Audio for iPhone | Bench",
 
     icon: "📀",
     name: "Audio to M4A (AAC)",
@@ -337,6 +342,7 @@
 
   TOOLS.push(T({
     id: "to-ogg",
+    seoTitle: "OGG Converter: Opus and Vorbis Audio | Bench",
 
     icon: "🎶",
     name: "Audio to OGG / Opus",
@@ -362,6 +368,7 @@
 
   TOOLS.push(T({
     id: "to-aiff",
+    seoTitle: "AIFF Converter: Apple Lossless Audio | Bench",
 
     icon: "💾",
     name: "Audio to AIFF",
