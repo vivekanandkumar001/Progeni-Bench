@@ -263,6 +263,8 @@ function siteFooter({ directory = null, links = FOOTER_LINKS } = {}) {
     ${footerLinksHtml(links)}${supportLink ? `\n    ${supportLink}` : ''}
   </div>
   ${directory || ''}
+  <!-- Cloudflare Web Analytics (cookie-less) -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e463cfab0b47492692fd7521f15ee7c6"}'></script>
 </footer>`;
 }
 

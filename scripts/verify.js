@@ -298,7 +298,9 @@ if (violations.length === 0) {
 }
 
 // C18: External URLs with exact exclusion list
-const exactExclusions = ['schema.org', 'progeni.live', 'progeni.invalid', 'www.w3.org', 'clarity.ms', 'dummy'];
+// cloudflareinsights.com is Cloudflare Web Analytics, installed deliberately
+// (cookie-less, no fingerprinting) alongside the consent-gated Clarity tag.
+const exactExclusions = ['schema.org', 'progeni.live', 'progeni.invalid', 'www.w3.org', 'clarity.ms', 'cloudflareinsights.com', 'dummy'];
 const allDistFiles = getAllHtmlFiles(path.join(ROOT, 'dist')).concat([
   path.join(ROOT, 'dist', 'app.js'),
   path.join(ROOT, 'dist', 'utils.js'),
