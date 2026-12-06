@@ -175,6 +175,8 @@
 - Corruption Recovery (Best Effort) (https://bench.progeni.live/image/recovery/): Attempt to decode damaged image files locally.
 - Photo & Signature Composition (https://bench.progeni.live/image/photo-signature/): Compose a photo with a signature for forms and documents.
 - Audio Studio (https://bench.progeni.live/audio/studio/): Batch audio workspace for trimming, converting and cleaning files in the browser.
+- PDF Tools Hub (https://bench.progeni.live/pdf/): All PDF tools - translator, page manager and image-to-PDF.
+- Bookmark Tools Hub (https://bench.progeni.live/bookmarks/): Bookmark cleaner and reading-list manager in one place.
 
 ## Primary Contact & Publisher Information
 - Publisher: Progeni (https://progeni.live)

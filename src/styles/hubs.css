@@ -1,0 +1,112 @@
+/* =========================================================
+   hubs.css - PDF and bookmarks topic hubs
+   Loaded after styles.css on /pdf/ and /bookmarks/ only.
+   Palette: site blue (#1d4ed8) on white / --brand-tint.
+   All text pairings are WCAG AA (>= 4.5:1).
+   ========================================================= */
+
+.hub-section {
+  margin: 26px 0;
+}
+
+.hub-lede {
+  margin: 0 0 14px;
+  color: var(--muted, #5b6472);
+  font-size: 15px;
+}
+
+/* ---------- tool cards ---------- */
+
+.hub-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.hub-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 44px;
+  padding: 14px 16px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line, #dfe4ea);
+  border-radius: 12px;
+  color: var(--text, #0f172a);
+  text-decoration: none;
+  transition: border-color .15s, background-color .15s, transform .15s;
+}
+
+.hub-tool strong {
+  color: var(--brand, #1d4ed8); /* 6.7:1 on white */
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.hub-tool span {
+  color: var(--muted, #5b6472); /* 5.9:1 on white, 5.4:1 on --brand-tint */
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.hub-tool:hover {
+  border-color: var(--brand, #1d4ed8);
+  background: var(--brand-tint, #eff4ff);
+  transform: translateY(-1px);
+}
+
+.hub-tool:focus-visible {
+  outline: 2px solid var(--brand, #1d4ed8);
+  outline-offset: 2px;
+}
+
+/* ---------- FAQ ---------- */
+
+.hub-faq {
+  margin: 30px 0 18px;
+}
+
+/* styles.css draws an absolutely positioned "Q" badge on .faq-item::before;
+   anchor it to the card when the FAQ is not inside .tool-details-body. */
+.hub-faq .faq-item {
+  position: relative;
+}
+
+.hub-faq .faq-item h3 {
+  display: block;
+  margin: 0;
+  color: var(--text, #0f172a);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.005em;
+}
+
+.hub-faq .faq-item p {
+  margin: 5px 0 0;
+}
+
+/* ---------- back links ---------- */
+
+.hub-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 22px 0 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line, #dfe4ea);
+  font-size: 14px;
+}
+
+.hub-links a {
+  color: var(--brand, #1d4ed8);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-tool {
+    transition: none;
+  }
+  .hub-tool:hover {
+    transform: none;
+  }
+}

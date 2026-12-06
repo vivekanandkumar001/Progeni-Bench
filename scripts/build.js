@@ -8,6 +8,7 @@ const imageConfig = require('../src/config/image-tools.config.js');
 const imagePages = require('../src/pages/image-pages.js');
 const audioConfig = require('../src/config/audio-tools.config.js');
 const audioPages = require('../src/pages/audio-pages.js');
+const hubsPages = require('../src/pages/hubs-pages.js');
 const { siteHeader, siteFooter } = require('./site-chrome.js');
 const brand = require('./brand.js');
 const icons = require('../src/core/icons.js');
@@ -1011,6 +1012,8 @@ function generateSitemapXml() {
     { loc: `${SITE_URL}/privacy/`, lastmod: LAST_UPDATED },
     { loc: `${SITE_URL}/terms/`, lastmod: LAST_UPDATED },
     { loc: `${SITE_URL}/contact/`, lastmod: LAST_UPDATED },
+  { loc: `${SITE_URL}/pdf/`, lastmod: LAST_UPDATED },
+  { loc: `${SITE_URL}/bookmarks/`, lastmod: LAST_UPDATED },
     { loc: `${SITE_URL}/image/`, lastmod: TOOLKIT_UPDATED.image },
     { loc: `${SITE_URL}/image/studio/`, lastmod: TOOLKIT_UPDATED.image },
     ...imagePages.IMPLEMENTED.map(t => ({ loc: `${SITE_URL}/image/${t.slug}/`, lastmod: TOOLKIT_UPDATED.image })),
@@ -1191,12 +1194,38 @@ const contactContent = `
     <p>When reporting a bug, include the tool name, your browser and version, and the steps that triggered the problem. Since every tool runs entirely in your browser, these details let us reproduce the issue without ever asking for your files.</p>
     <h3>Why there is no contact form</h3>
     <p>We deliberately run this site without a web contact form. A form would require a server-side endpoint to receive your message — an extra place where data is collected and retained. Email goes straight from your mail provider to our inbox, which keeps the data path as short as the tools themselves keep yours.</p>
+    <h3>Troubleshooting first</h3>
+    <p>Most problems clear up with one of these checks. If not, email us with the details below.</p>
+    <div class="faq-list">
+      <div class="faq-item"><strong>File won't process</strong><p>Check that the file type is one the tool accepts and that it is under the size limit shown on that tool's page - every tool page lists its supported formats and limits. A current desktop browser (Chrome or Edge recommended) handles large files better than a mobile browser. If it still fails, note the exact error text.</p></div>
+      <div class="faq-item"><strong>Tool page blank or toolkit won't load</strong><p>Reload the page first. Check your internet connection - the page and its scripts still load from the site even though files are processed locally. If it stays blank, try the latest Chrome or Edge and disable extensions that block scripts.</p></div>
+      <div class="faq-item"><strong>Translation quality</strong><p>PDF Translator keeps the PDF on your device and sends only the extracted text to DeepL for translation (Google Translate may be used if DeepL fails). Hinglish is a Hindi translation romanized into Latin script, not a native Hinglish model, so the Hindi-English mix is not guaranteed. Complex tables, handwriting and unusual fonts can also affect results.</p></div>
+      <div class="faq-item"><strong>What "experimental" means</strong><p>Experimental tools are usable but still being validated on edge cases, so review the output before relying on it. The tool page shows the Experimental label and documents its known limitations - read that section first, since your issue may already be listed there.</p></div>
+      <div class="faq-item"><strong>Privacy question</strong><p>Most tools process selected files locally in your browser. The exceptions: PDF Translator sends extracted text (not the PDF) to DeepL, with Google Translate as fallback, and Microsoft Clarity analytics loads only after you accept the consent prompt - rejecting it keeps every tool working. The Privacy Policy has the details.</p></div>
+    </div>
+    <h3>What to include in a bug report</h3>
+    <ul>
+      <li>The tool URL (for example /tools/pdf-translator/).</li>
+      <li>Browser name and version (for example Chrome 120 on Windows 11).</li>
+      <li>File type and size - never send the file itself.</li>
+      <li>The exact error text, or what you expected versus what happened.</li>
+      <li>Steps to reproduce: what you selected or clicked, in order.</li>
+    </ul>
     <p class="contact-meta">We usually respond to all inquiries within 24 to 48 business hours.</p>
   </div>
 `;
 const contactHtml = generateStaticPageHtml('contact', `Contact Us: ${SITE_NAME} Support & Inquiries`, `Contact the ${SITE_NAME} team for support, feature suggestions, bug reports, and partnership inquiries. We respond within 24 to 48 business hours.`, `Contact Support`, contactContent);
 if (!fs.existsSync(path.join(distDir, 'contact'))) fs.mkdirSync(path.join(distDir, 'contact'), { recursive: true });
 fs.writeFileSync(path.join(distDir, 'contact', 'index.html'), contactHtml, 'utf8');
+
+// 3b. Build the PDF and bookmarks intent hubs
+[hubsPages.pdfHub(), hubsPages.bookmarksHub()].forEach(hub => {
+  const hubHtml = generateStaticPageHtml(hub.pageId, hub.title, hub.desc, hub.h1, hub.body)
+    .replace('</head>', '<link rel="stylesheet" href="/hubs.css"></head>');
+  const hubDir = path.join(distDir, hub.pageId);
+  if (!fs.existsSync(hubDir)) fs.mkdirSync(hubDir, { recursive: true });
+  fs.writeFileSync(path.join(hubDir, 'index.html'), hubHtml, 'utf8');
+});
 
 // 4. Build 404 page
 const notFoundHtml = generate404Html();

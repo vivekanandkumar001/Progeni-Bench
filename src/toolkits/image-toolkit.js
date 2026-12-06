@@ -2687,17 +2687,22 @@
   function toolQuickAnswer(tool) {
     const maxFiles = tool.maxFiles || 1;
     const copy = seoCopyFor(tool, "image");
+    /* Base64 stays as-is: its encode mode does take an image. */
+    const noFile = tool.requiresFile === false && tool.id !== "base64";
+    const facts = [
+      ["Cost", "Free \u00b7 no account needed"],
+      ["Uploads", "No image is uploaded"],
+      ["Inputs", noFile ? "No file needed" : ((tool.inputs || []).join(", ") || "Image files")],
+      ["Output", formatOutputList(tool.outputs)]
+    ];
+    if (!noFile) {
+      facts.push(["Batch", maxFiles + " file" + (maxFiles === 1 ? "" : "s") + " per run"]);
+      facts.push(["Limit", (LIMITS.maxFileBytes / (1024 * 1024)) + " MB per file \u00b7 " + (LIMITS.maxPixels / 1e6).toFixed(0) + " MP"]);
+    }
     return quickAnswerHtml(
       "<strong>" + esc(tool.name) + "</strong> " +
         esc(copy ? copy.quickAnswer : "runs locally in your browser. " + (tool.summary || "")),
-      [
-        ["Cost", "Free \u00b7 no account needed"],
-        ["Uploads", "No image is uploaded"],
-        ["Inputs", (tool.inputs || []).join(", ") || "Image files"],
-        ["Output", formatOutputList(tool.outputs)],
-        ["Batch", maxFiles + " file" + (maxFiles === 1 ? "" : "s") + " per run"],
-        ["Limit", (LIMITS.maxFileBytes / (1024 * 1024)) + " MB per file \u00b7 " + (LIMITS.maxPixels / 1e6).toFixed(0) + " MP"]
-      ]
+      facts
     );
   }
 
@@ -4685,6 +4690,8 @@
     const optionList = tool.options || [];
     const options = optionList.length ? optionList.map(optionHtml).join("") : '<p class="itk-muted">This tool has no settings. Add files and run it.</p>';
     const multi = (tool.maxFiles || 1) > 1;
+    /* Base64 stays as-is: its encode mode does take an image. */
+    const noFile = tool.requiresFile === false && tool.id !== "base64";
     const drop = tool.requiresFile === false
       ? '<div class="itk-manual">' + (tool.maxFiles === 1 ? '<label class="itk-inline-file">Optional image<input id="itk-file" type="file" accept="image/*,.svg,.tif,.tiff"></label>' : "") + "</div>"
       : '<div id="itk-drop" class="drop" role="button" tabindex="0"><strong>Drop ' + (multi ? "images" : "an image") + ' here</strong><span>or click to browse. Files stay on this device.</span><input id="itk-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/avif,image/svg+xml,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.avif,.svg" ' + (multi ? "multiple" : "") + " hidden></div>";
@@ -4696,9 +4703,11 @@
       '<section class="tool-head itk-head tool-head--compact">' +
         '<div class="tool-head-top">' +
           '<span class="eyebrow">Bench Image Toolkit' + (tool.status === "implemented" ? "" : " · " + statusBadge(tool.status)) + "</span>" +
-          '<div class="itk-meta">' + (tool.inputs || []).map(f => '<span class="itk-chip">' + esc(f) + "</span>").join("") +
-            '<span class="itk-chip">up to ' + (tool.maxFiles || 1) + " file" + ((tool.maxFiles || 1) === 1 ? "" : "s") + "</span>" +
-            '<span class="itk-chip">' + formatBytes(LIMITS.maxFileBytes) + " / file</span></div>" +
+          '<div class="itk-meta">' + (noFile
+            ? '<span class="itk-chip">No file needed</span>'
+            : (tool.inputs || []).map(f => '<span class="itk-chip">' + esc(f) + "</span>").join("") +
+              '<span class="itk-chip">up to ' + (tool.maxFiles || 1) + " file" + ((tool.maxFiles || 1) === 1 ? "" : "s") + "</span>" +
+              '<span class="itk-chip">' + formatBytes(LIMITS.maxFileBytes) + " / file</span>") + "</div>" +
         "</div>" +
         "<h1><span class=\"tool-head-icon\" data-icon=\"" + esc(iconName(tool)) + "\" aria-hidden=\"true\">" + iconSvg(tool) + "</span>" + esc(tool.name) + "</h1>" +
         "<p>" + esc(tool.summary) + " <strong>Nothing is uploaded.</strong></p>" +

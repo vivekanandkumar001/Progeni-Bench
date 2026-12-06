@@ -1970,17 +1970,19 @@
 
   function toolQuickAnswer(tool) {
     const copy = seoCopyFor(tool, "audio");
+    const noFile = tool.requiresFile === false;
+    const facts = [
+      ["Cost", "Free \u00b7 no account needed"],
+      ["Uploads", "No audio is uploaded"],
+      ["Inputs", noFile ? "No file needed" : ((tool.inputs || []).join(", ") || "Audio file")],
+      ["Output", formatOutputList(tool.outputs)],
+      ["Engine", engineShort(tool)]
+    ];
+    if (!noFile) facts.push(["Limit", (LIMITS.maxFileBytes / (1024 * 1024)) + " MB \u00b7 " + (LIMITS.maxDurationSec / 60) + " minutes per file"]);
     return quickAnswerHtml(
       "<strong>" + esc(tool.name) + "</strong> " +
         esc(copy ? copy.quickAnswer : "processes audio locally in your browser. " + (tool.summary || "")),
-      [
-        ["Cost", "Free \u00b7 no account needed"],
-        ["Uploads", "No audio is uploaded"],
-        ["Inputs", (tool.inputs || []).join(", ") || (tool.requiresFile === false ? "No file needed" : "Audio file")],
-        ["Output", formatOutputList(tool.outputs)],
-        ["Engine", engineShort(tool)],
-        ["Limit", (LIMITS.maxFileBytes / (1024 * 1024)) + " MB \u00b7 " + (LIMITS.maxDurationSec / 60) + " minutes per file"]
-      ]
+      facts
     );
   }
 
