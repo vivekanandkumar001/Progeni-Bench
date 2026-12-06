@@ -576,5 +576,37 @@
     }
   }
 
+  // Safety net: on tool pages the shell must mount even if the app router
+  // skipped it (it did for pre-rendered core tool pages). Guarded against
+  // double-mounting and against the labels page, which has its own shell.
+  function autoMount() {
+    if (typeof document === "undefined" || typeof location === "undefined") return;
+    if (document.getElementById("wb-topbar")) return;
+    if (!/^\/(tools|image|audio)\/[^/]+\/?$/.test(location.pathname)) return;
+    if (/^\/tools\/labels\/?$/.test(location.pathname)) return;
+    const appEl = document.getElementById("app");
+    if (!appEl || !appEl.querySelector(".toolbox")) return;
+    const match = location.pathname.match(/^\/(tools|image|audio)\/([^/]+)\/?$/);
+    const kind = match[1], slug = match[2];
+    let name = slug, cat = "";
+    try {
+      if (kind === "tools" && typeof SiteConfig !== "undefined") {
+        const entry = SiteConfig.TOOLS.find(x => x.id === slug);
+        if (entry) { name = entry.name; cat = entry.cat || ""; }
+      } else {
+        const cfg = kind === "image"
+          ? (typeof ImageToolConfig !== "undefined" ? ImageToolConfig : null)
+          : (typeof AudioToolConfig !== "undefined" ? AudioToolConfig : null);
+        const entry = cfg && cfg.TOOLS.find(x => (x.slug || x.id) === slug);
+        if (entry) { name = entry.name; cat = entry.category || ""; }
+      }
+    } catch (e) {}
+    try { mount({ title: name, badge: "Zero uploads", chipText: cat, backHref: "/", backLabel: "All tools" }); } catch (e) {}
+  }
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", autoMount);
+    else setTimeout(autoMount, 0);
+  }
+
   return { mount, unmount, enhanceSelects };
 });
