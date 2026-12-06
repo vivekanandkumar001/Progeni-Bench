@@ -23,6 +23,9 @@ const MAX_BLOCKS = 50;
 const MAX_BLOCK_CHARS = 5000;
 const MAX_TOTAL_CHARS = 15000;
 const MAX_DAILY_CHARS_PER_IP = 150000;
+// Site-wide daily cap protects against a runaway DeepL bill even when many
+// IPs are used. Override with the GLOBAL_DAILY_CHAR_CAP environment variable.
+const DEFAULT_DAILY_CHARS_GLOBAL = 500000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const REGION_SUFFIX = /^([A-Z]{2})-[A-Z]{2}$/;
 
@@ -94,6 +97,8 @@ async function checkGlobalQuota(ip, charCount, env, now = Date.now()) {
   const ipHash = crypto.createHmac("sha256", deeplKey || "pdf-translator-local-fallback").update(ip).digest("hex").slice(0, 32);
   const minuteKey = `bench:pdf-translate:minute:${ipHash}:${minute}`;
   const dayKey = `bench:pdf-translate:chars:${ipHash}:${day}`;
+  const globalDayKey = `bench:pdf-translate:global:${day}`;
+  const globalCap = Number((env && env.GLOBAL_DAILY_CHAR_CAP) || (typeof process !== "undefined" && process.env && process.env.GLOBAL_DAILY_CHAR_CAP)) || DEFAULT_DAILY_CHARS_GLOBAL;
 
   let pipelineUrl;
   try {
@@ -117,7 +122,9 @@ async function checkGlobalQuota(ip, charCount, env, now = Date.now()) {
       ["INCR", minuteKey],
       ["EXPIRE", minuteKey, 120],
       ["INCRBY", dayKey, charCount],
-      ["EXPIRE", dayKey, 86400]
+      ["EXPIRE", dayKey, 86400],
+      ["INCRBY", globalDayKey, charCount],
+      ["EXPIRE", globalDayKey, 86400]
     ]),
     signal: AbortSignal.timeout(5000)
   });
@@ -125,12 +132,25 @@ async function checkGlobalQuota(ip, charCount, env, now = Date.now()) {
   const commands = await response.json();
   const minuteCount = Number(commands && commands[0] && commands[0].result);
   const dailyChars = Number(commands && commands[2] && commands[2].result);
-  if (!Number.isFinite(minuteCount) || !Number.isFinite(dailyChars)) {
+  const globalChars = Number(commands && commands[4] && commands[4].result);
+  if (!Number.isFinite(minuteCount) || !Number.isFinite(dailyChars) || !Number.isFinite(globalChars)) {
     throw new Error("Global quota store returned an invalid result.");
   }
+  const before = globalChars - charCount;
+  if (globalChars > globalCap * 0.8 && before <= globalCap * 0.8) {
+    console.warn("pdf-translation: site-wide daily cap crossed 80%.", { globalChars, globalCap });
+  }
+  const reason = globalChars > globalCap
+    ? "global-daily-cap"
+    : dailyChars > MAX_DAILY_CHARS_PER_IP
+      ? "ip-daily-cap"
+      : minuteCount > MAX_REQUESTS_PER_MINUTE
+        ? "rate-limit"
+        : null;
   return {
     configured: true,
-    allowed: minuteCount <= MAX_REQUESTS_PER_MINUTE && dailyChars <= MAX_DAILY_CHARS_PER_IP
+    allowed: !reason,
+    reason
   };
 }
 
@@ -310,7 +330,10 @@ async function onRequestPost({ request, env }) {
     return jsonResponse(503, { error: "Translation is not configured for production. Configure the server-side quota service." });
   }
   if (!quota.allowed) {
-    return jsonResponse(429, { error: "Translation quota exceeded. Try again later." });
+    const message = quota.reason === "global-daily-cap"
+      ? "The site-wide daily translation limit has been reached. Try again tomorrow."
+      : "Translation quota exceeded. Try again later.";
+    return jsonResponse(429, { error: message });
   }
 
   const providerKey = authKey || "google-fallback";
