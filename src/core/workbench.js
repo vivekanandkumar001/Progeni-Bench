@@ -579,13 +579,18 @@
   // Safety net: on tool pages the shell must mount even if the app router
   // skipped it (it did for pre-rendered core tool pages). Guarded against
   // double-mounting and against the labels page, which has its own shell.
+  let autoMountAttempts = 0;
   function autoMount() {
     if (typeof document === "undefined" || typeof location === "undefined") return;
     if (document.getElementById("wb-topbar")) return;
     if (!/^\/(tools|image|audio)\/[^/]+\/?$/.test(location.pathname)) return;
     if (/^\/tools\/labels\/?$/.test(location.pathname)) return;
     const appEl = document.getElementById("app");
-    if (!appEl || !appEl.querySelector(".toolbox")) return;
+    if (!appEl || !appEl.querySelector(".toolbox")) {
+      // Lazy image/audio toolkits build their workspace after this script runs.
+      if (autoMountAttempts++ < 25) setTimeout(autoMount, 400);
+      return;
+    }
     const match = location.pathname.match(/^\/(tools|image|audio)\/([^/]+)\/?$/);
     const kind = match[1], slug = match[2];
     let name = slug, cat = "";
