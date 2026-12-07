@@ -1058,7 +1058,8 @@
       }
       if (o.cut !== "off") {
         const dash = o.cut === "dashed" ? ` stroke-dasharray="12 9"` : "";
-        body.push(`<g fill="none" stroke="${o.cutColor}" stroke-width="3"${dash}>` +
+        const cutColor = /^#[0-9a-fA-F]{3,8}$/.test(String(o.cutColor || "")) ? o.cutColor : "#6b7280";
+        body.push(`<g fill="none" stroke="${cutColor}" stroke-width="3"${dash}>` +
           svgShape(cutX, cutY, g.cut, g.cut, o.shape, 0) + `</g>`);
       }
     });

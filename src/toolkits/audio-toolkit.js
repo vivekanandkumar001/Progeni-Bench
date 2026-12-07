@@ -2724,8 +2724,16 @@
         const foot = document.getElementById("atk-meta-foot");
         if (foot) foot.textContent = f.name + " · " + formatTime(buffer.duration);
       }).catch(function () {
-        const specs = document.getElementById("atk-track-specs");
-        if (specs) specs.textContent = formatBytes(f.size);
+        state.previewBuffer = null;
+        state.seekTo = 0;
+        const pill = document.getElementById("atk-sum-pill"); if (pill) pill.textContent = "Decode failed";
+        const specs = document.getElementById("atk-track-specs"); if (specs) specs.textContent = "Could not decode";
+        const durT = document.getElementById("atk-dur-text"); if (durT) durT.textContent = "Duration: —";
+        if (timeEl) timeEl.textContent = "0:00.00 / 0:00.00";
+        if (headEl) headEl.style.left = "0%";
+        const foot = document.getElementById("atk-meta-foot"); if (foot) foot.textContent = f.name + " · Could not decode";
+        if (waveEl) { const cx = waveEl.getContext("2d"); if (cx) cx.clearRect(0, 0, waveEl.width, waveEl.height); }
+        progress(0, "Could not decode this audio file. It may be corrupt or use an unsupported codec.");
       });
     }
 

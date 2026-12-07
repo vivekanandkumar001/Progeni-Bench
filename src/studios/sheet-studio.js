@@ -195,6 +195,10 @@
   const $ = sel => (root ? root.querySelector(sel) : null);
   const $$ = sel => (root ? Array.from(root.querySelectorAll(sel)) : []);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeImgSrc = u => {
+    const s = String(u == null ? "" : u).trim();
+    return /^(data:image\/|blob:|https:\/\/|\/(?!\/))/i.test(s) ? esc(s) : "";
+  };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const readDataURL = f => new Promise((res, rej) => {
     const r = new FileReader();
@@ -512,7 +516,7 @@
         ? "Mirror: automatic (follows \"Mirror all images\")"
         : (it.mirror ? "Mirror: always (override on)" : "Mirror: never (override off)");
       return '<div class="st-tile" data-i="' + i + '" title="' + esc(it.name) + '">' +
-        '<img src="' + it.url + '" alt="">' +
+        '<img src="' + safeImgSrc(it.url) + '" alt="">' +
         '<span class="st-idx">' + (i + 1) + "</span>" +
         (iron ? '<button type="button" class="shs-mirror' + mCls + '" data-mirror="' + i +
           '" aria-label="Mirror override for image ' + (i + 1) + '" title="' + esc(mTitle) + '">' + mGlyph + "</button>" : "") +

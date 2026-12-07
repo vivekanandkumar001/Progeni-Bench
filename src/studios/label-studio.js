@@ -556,23 +556,27 @@
     return sheets.join("\n");
   }
 
+  // Guard against CSS injection: font-family may originate from an imported
+  // preset. Keep only safe family-list characters and forbid braces/semicolons.
+  function safeFamily(family) {
+    return String(family == null ? "" : family).replace(/[^A-Za-z0-9 \-_,'"\.]/g, "").slice(0, 200) || "sans-serif";
+  }
+
   function sheetCss(scope, family) {
     const s = scope ? scope + " " : "";
-    // Guard against CSS injection: font-family may originate from an imported
-    // preset. Keep only safe family-list characters and forbid braces/semicolons.
-    const safeFamily = String(family == null ? "" : family).replace(/[^A-Za-z0-9 \-_,'"\.]/g, "").slice(0, 200) || "sans-serif";
+    const fam = safeFamily(family);
     return s + "*{margin:0;padding:0;box-sizing:border-box}\n" +
       s + ".sheet{position:relative;background:#fff;overflow:hidden;page-break-after:always;break-after:page}\n" +
       s + ".sheet:last-child{page-break-after:auto;break-after:auto}\n" +
       s + ".lbl{position:absolute;overflow:hidden}\n" +
       s + ".lbl.g{outline:0.25mm dashed #94a3b8;outline-offset:-0.25mm}\n" +
-      s + ".ln{position:absolute;white-space:pre;line-height:1.05;overflow:hidden;font-family:" + safeFamily + "}";
+      s + ".ln{position:absolute;white-space:pre;line-height:1.05;overflow:hidden;font-family:" + fam + "}";
   }
 
   function renderHtml(L, opts) {
     const S = L.S;
     const page = "@page{size:" + (S.w / 25.4).toFixed(3) + "in " + (S.h / 25.4).toFixed(3) + "in;margin:0}\n" +
-      "html,body{background:#fff;font-family:" + state.font.family + ";-webkit-print-color-adjust:exact;print-color-adjust:exact}\n";
+      "html,body{background:#fff;font-family:" + safeFamily(state.font.family) + ";-webkit-print-color-adjust:exact;print-color-adjust:exact}\n";
     return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
       "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
       "<title>Label sheet - " + esc(L.T.short) + "</title><style>" + page + sheetCss("", state.font.family) + "</style></head><body>\n" +

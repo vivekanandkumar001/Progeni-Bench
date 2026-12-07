@@ -283,6 +283,10 @@
   const $ = sel => (state.root ? state.root.querySelector(sel) : null);
   const $$ = sel => (state.root ? Array.from(state.root.querySelectorAll(sel)) : []);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeImgSrc = u => {
+    const s = String(u == null ? "" : u).trim();
+    return /^(data:image\/|blob:|https:\/\/|\/(?!\/))/i.test(s) ? esc(s) : "";
+  };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* ---------------------------------------------------------------- I/O */
@@ -900,7 +904,7 @@
     if (!strip) return;
     strip.innerHTML = state.items.map((it, i) =>
       '<div class="st-tile' + (i === state.active ? " selected" : "") + '" data-i="' + i + '" title="' + esc(it.name) + '" role="button" tabindex="0" aria-label="Show ' + esc(it.name) + '">' +
-      '<img src="' + it.url + '" alt="">' +
+      '<img src="' + safeImgSrc(it.url) + '" alt="">' +
       '<span class="st-idx">' + (i + 1) + "</span>" +
       '<button type="button" class="st-x" data-remove="' + i + '" aria-label="Remove image ' + (i + 1) + '" title="Remove">✕</button>' +
       "</div>"

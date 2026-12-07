@@ -28,6 +28,10 @@ const MAX_DAILY_CHARS_PER_IP = 150000;
 const DEFAULT_DAILY_CHARS_GLOBAL = 500000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const REGION_SUFFIX = /^([A-Z]{2})-[A-Z]{2}$/;
+// SHA-256 of @ffmpeg/core@0.12.10 dist/umd/ffmpeg-core.wasm, computed from the
+// pinned local npm package with node:crypto. Update only together with the
+// unpkg URL in the /vendor/ffmpeg/ffmpeg-core.wasm proxy branch below.
+const FFMPEG_CORE_SHA256 = "9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7";
 
 function validateRequest(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -284,6 +288,21 @@ function jsonResponse(status, body, extraHeaders = {}) {
   });
 }
 
+function toHex(bytes) {
+  let hex = "";
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+  return hex;
+}
+
+// Constant-time-ish comparison so a mismatch does not leak the expected hash
+// through timing. Lengths are equal for hex SHA-256 digests.
+function constantTimeEqualHex(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 async function onRequestPost({ request, env }) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
@@ -429,6 +448,8 @@ export default {
     }
     // FFmpeg core wasm is ~31 MB, above the 25 MiB Cloudflare Pages file limit,
     // so it is proxied on demand and cached at the edge instead of uploaded.
+    // The upstream bytes are hashed before being served so a compromised unpkg
+    // origin cannot inject different wasm under our origin.
     if (url.pathname === "/vendor/ffmpeg/ffmpeg-core.wasm") {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", {
@@ -436,21 +457,42 @@ export default {
           headers: { Allow: "GET, HEAD" }
         });
       }
+      const upstreamUrl = "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm";
       try {
-        const upstream = await fetch(
-          "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm",
-          { method: request.method }
-        );
+        if (request.method === "HEAD") {
+          // HEAD only proxies metadata; skip hashing the ~31 MB body.
+          const upstream = await fetch(upstreamUrl, { method: "HEAD" });
+          const headers = new Headers();
+          headers.set("Content-Type", "application/wasm");
+          headers.set("Cache-Control", "public, max-age=31536000, stale-while-revalidate=86400");
+          const length = upstream.headers.get("content-length");
+          if (length) headers.set("Content-Length", length);
+          headers.set("Access-Control-Allow-Origin", "*");
+          return new Response(null, { status: upstream.status, headers });
+        }
+        const upstream = await fetch(upstreamUrl);
+        if (!upstream.ok) throw new Error(`FFmpeg core upstream returned ${upstream.status}.`);
+        const bytes = await upstream.arrayBuffer();
+        // Optional follow-up: cache the verified bytes in the Cache API keyed by
+        // upstreamUrl so warm requests skip re-hashing 31 MB. Not implemented;
+        // the 1-year Cache-Control below already lets the edge serve repeats.
+        // `crypto` is the node:crypto import at the top of this file, so use the
+        // global Web Crypto for subtle.digest.
+        const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+        const gotHash = toHex(new Uint8Array(digest));
+        if (!constantTimeEqualHex(gotHash, FFMPEG_CORE_SHA256)) {
+          console.error("FFmpeg core integrity check failed", {
+            expected: FFMPEG_CORE_SHA256,
+            got: gotHash
+          });
+          return new Response("FFmpeg core integrity check failed", { status: 502 });
+        }
         const headers = new Headers();
         headers.set("Content-Type", "application/wasm");
         headers.set("Cache-Control", "public, max-age=31536000, stale-while-revalidate=86400");
-        const length = upstream.headers.get("content-length");
-        if (length) headers.set("Content-Length", length);
+        headers.set("Content-Length", String(bytes.byteLength));
         headers.set("Access-Control-Allow-Origin", "*");
-        return new Response(request.method === "HEAD" ? null : upstream.body, {
-          status: upstream.status,
-          headers
-        });
+        return new Response(bytes, { status: 200, headers });
       } catch (error) {
         return new Response("FFmpeg core unavailable", { status: 502 });
       }

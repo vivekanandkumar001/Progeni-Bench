@@ -80,6 +80,23 @@ if (typeof window !== "undefined") {
   else if (choice !== "reject") benchWhenIdle(showClarityConsent);
 }
 
+// Small footer control so a saved analytics choice can be changed later.
+function showConsentSettings() {
+  if (typeof document === "undefined" || document.getElementById("clarity-consent-change")) return;
+  const host = document.querySelector("footer .footer-links") || document.querySelector("footer");
+  if (!host) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "clarity-consent-change";
+  btn.className = "btn secondary btn-sm";
+  btn.textContent = "Change analytics choice";
+  btn.addEventListener("click", function () {
+    try { window.localStorage.removeItem(CLARITY_CONSENT_KEY); } catch (e) {}
+    showClarityConsent();
+  });
+  host.appendChild(btn);
+}
+
 // Icon set: same Lucide-derived inline SVGs the static builders use.
 const benchIcons = (typeof window !== "undefined" && window.BenchIcons)
   ? window.BenchIcons
@@ -590,7 +607,19 @@ async function processTool(id, files) {
   try {
     switch (id) {
       case "bookmark-cleaner": {
-        const t = await readText(f), doc = new DOMParser().parseFromString(t, "text/html"), links = [...doc.querySelectorAll("a[href]")];
+        const t = await readText(f), doc = new DOMParser().parseFromString(t, "text/html");
+        // Strip active content before export: embedded scripts/frames, inline
+        // event handlers and anchors with unsafe URL schemes.
+        doc.querySelectorAll("script, iframe, object, embed").forEach(el => el.remove());
+        [...doc.querySelectorAll("*")].forEach(el => {
+          [...el.attributes].forEach(attr => {
+            if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
+          });
+        });
+        const anchors = [...doc.querySelectorAll("a[href]")];
+        const safeAnchors = new Set(filterBookmarkLinks(anchors.map(a => ({ href: a.getAttribute("href") || "", el: a }))).map(item => item.el));
+        anchors.forEach(a => { if (!safeAnchors.has(a)) a.remove(); });
+        const links = [...doc.querySelectorAll("a[href]")];
         // Normalize URL for comparison: strip query/fragment, lowercase host, remove www.
         function normalizeUrl(u) {
           try {
@@ -1122,8 +1151,22 @@ function formatChapters(entries) {
   return entries.map(e => `${fmtTime(e.ts)} ${e.title}`).join("\n");
 }
 
+// Spreadsheet apps treat cells beginning with =, +, - or @ as formulas.
+// Prefix a single quote so exported CSV stays data, not executable content.
+function csvSafeRows(rows) {
+  return rows.map(r => r.map(v => {
+    const s = String(v == null ? "" : v);
+    return /^[=+\-@]/.test(s) ? "'" + s : s;
+  }));
+}
+
 function csvTool(id, t, rs) {
-  const rows = csvParse(t), h = rows[0];
+  const rows = csvParse(t);
+  if (rows.length < 2) {
+    rs.innerHTML = '<div class="error">This CSV is empty. Keep a header row and add at least one data row, then try again.</div>';
+    return;
+  }
+  const h = rows[0];
   if (id === "csv-splitter") {
     const rsEl = $("#result"); if (rsEl) rsEl.classList.add("cs-result");
     const ez = $("#cs-empty"); if (ez) ez.hidden = true;
@@ -1171,7 +1214,7 @@ function csvTool(id, t, rs) {
         <div class="cs-ready"><strong>Ready to download.</strong><span>${out.length - 1} rows · ${out[0].length} columns · UTF-8 CSV</span></div>
         <button type="button" class="btn" id="dl">Download cleaned CSV</button>
       `;
-      $("#dl").onclick = () => textDownload(csvOut(out), "cleaned.csv", "text/csv");
+      $("#dl").onclick = () => textDownload(csvOut(csvSafeRows(out)), "cleaned.csv", "text/csv");
     };
   } else {
     // csv-date or csv-date-preview mode
@@ -1254,7 +1297,7 @@ function csvTool(id, t, rs) {
           <div class="cs-ready"><strong>Ready to download.</strong><span>${out.length - 1} rows · ${fmt} · UTF-8 CSV</span></div>
           <button type="button" class="btn" id="dl">Download normalized CSV</button>
         `;
-        $("#dl").onclick = () => textDownload(csvOut(out), "normalized.csv", "text/csv");
+        $("#dl").onclick = () => textDownload(csvOut(csvSafeRows(out)), "normalized.csv", "text/csv");
       };
 
       if (ambiguous.length === 0) { writeResult(buildOut("us")); return; }
@@ -1356,7 +1399,7 @@ function contactDedupe(t, rs) {
       <span>Header row preserved · original column order kept · works fully offline</span>
     </div>
   `;
-  $("#dl").onclick = () => textDownload(csvOut(out), "contacts-deduped.csv", "text/csv");
+  $("#dl").onclick = () => textDownload(csvOut(csvSafeRows(out)), "contacts-deduped.csv", "text/csv");
 }
 
 async function vcardTool(files, rs) {
@@ -1575,6 +1618,7 @@ function benchReadRecent() {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter(item => item && typeof item.href === "string" && typeof item.name === "string")
+      .filter(item => /^\/(tools|image|audio)\/[a-z0-9][a-z0-9-]*\/$/.test(item.href))
       .slice(0, 6);
   } catch (err) {
     return [];
@@ -4310,6 +4354,7 @@ benchRememberCurrentTool();
 addEventListener("hashchange", route);
 addEventListener("popstate", route);
 route();
+showConsentSettings();
 
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="/"]');
