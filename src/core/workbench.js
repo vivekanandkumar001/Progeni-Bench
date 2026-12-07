@@ -613,10 +613,30 @@
       else { try { document.documentElement.setAttribute("data-wb-mount-error", String(e && e.message || e)); } catch (_) {} }
     }
   }
+  let shellWatchTimer = 0;
+  function watchShell() {
+    if (typeof MutationObserver === "undefined") return;
+    const appEl = document.getElementById("app");
+    if (!appEl) return;
+    const observer = new MutationObserver(() => {
+      if (shellWatchTimer) return;
+      shellWatchTimer = setTimeout(() => {
+        shellWatchTimer = 0;
+        if (!document.getElementById("wb-topbar")) {
+          autoMountAttempts = 0;
+          autoMount();
+        }
+      }, 600);
+    });
+    observer.observe(appEl, { childList: true, subtree: true });
+  }
   if (typeof document !== "undefined") {
     // Run immediately: scripts load at the end of <body>, so #app already
     // exists. autoMount retries itself while lazy toolkits build their DOM.
     autoMount();
+    // Lazy toolkits re-render #app after mounting, which can wipe the shell.
+    // Watch for that and mount again instead of losing it silently.
+    watchShell();
   }
 
   return { mount, unmount, enhanceSelects };
