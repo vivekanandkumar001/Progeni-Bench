@@ -297,6 +297,14 @@ async function onRequestPost({ request, env }) {
     }
   }
 
+  const contentType = request.headers.get("content-type") || "";
+  if (!/^application\/json\b/i.test(contentType)) {
+    return jsonResponse(415, { error: "Send the request as application/json." });
+  }
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 65536) {
+    return jsonResponse(413, { error: "Request body is too large." });
+  }
   let body;
   try {
     body = await request.json();
@@ -308,12 +316,9 @@ async function onRequestPost({ request, env }) {
   if (validationError) return jsonResponse(400, { error: validationError });
 
   const authKey = (env && env.DEEPL_AUTH_KEY) || (typeof process !== "undefined" && process.env && process.env.DEEPL_AUTH_KEY) || null;
-  const ip = String(
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for") ||
-    "unknown"
-  ).split(",")[0].trim();
+  // Only the Cloudflare-set header is trusted; client-supplied forwarding
+  // headers would let one client rotate its own rate-limit bucket.
+  const ip = String(request.headers.get("cf-connecting-ip") || "unknown").trim();
 
   let quota;
   try {
