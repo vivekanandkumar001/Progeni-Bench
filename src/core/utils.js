@@ -137,7 +137,7 @@
       if (doc.querySelector("parsererror")) {
         throw new Error("Invalid SVG document");
       }
-      const dangerousTags = ["script", "foreignobject", "iframe", "object", "embed"];
+      const dangerousTags = ["script", "foreignobject", "iframe", "object", "embed", "animate", "animatemotion", "animatetransform", "set"];
       // Collapse whitespace/control characters before scheme checks so that
       // obfuscated values such as "java\tscript:" or "  javascript:" are caught.
       const normalizeVal = v => String(v).replace(/[\u0000-\u0020]+/g, "").toLowerCase();

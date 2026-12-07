@@ -525,13 +525,18 @@
     });
   }
 
+  const safeStickerUrl = u => {
+    const v = String(u || "").trim();
+    if (/^data:image\//i.test(v) || /^blob:/i.test(v) || /^\/(?!\/)/.test(v) || /^https?:\/\//i.test(v)) return v;
+    return "";
+  };
   function renderStrip() {
     const strip = $("#st-strip");
     strip.innerHTML = state.items.map((it, i) => `
       <div class="st-tile ${state.selected === it.uid ? "selected" : ""}" draggable="true" tabindex="0"
            data-i="${i}" data-uid="${it.uid}" title="${esc(it.name)}"
            aria-label="Sticker ${i + 1}: ${esc(it.name)}. Enter to edit, arrow keys with Ctrl to reorder, Delete to remove.">
-        <img src="${it.url}" alt="">
+        <img src="${esc(safeStickerUrl(it.url))}" alt="">
         <span class="st-idx">${i + 1}</span>
         <button class="st-edit" data-edit="${it.uid}" aria-label="Edit sticker ${i + 1}" title="Edit">✎</button>
         <button class="st-x" data-remove="${i}" aria-label="Remove sticker ${i + 1}" title="Remove">✕</button>
