@@ -2307,6 +2307,8 @@
   background: #f8fafc;
   text-align: left;
   cursor: pointer;
+  font: inherit;
+  color: inherit;
   transition: border-color .14s, background-color .14s;
 }
 

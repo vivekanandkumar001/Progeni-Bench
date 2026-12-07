@@ -2580,7 +2580,7 @@
       window.ProWorkbench.enhanceSelects(atkRoot);
     }
 
-    const state = { tool: tool, files: [], urls: [], running: false, previewBuffer: null, playSource: null, playTimer: 0 };
+    const state = { tool: tool, files: [], urls: [], running: false, previewBuffer: null, playSource: null, playTimer: 0, seekTo: 0 };
     active = state;
 
     const dropEl = document.getElementById("atk-drop");
@@ -2674,8 +2674,18 @@
       }
       if (qList && has) {
         qList.innerHTML = state.files.slice(0, 6).map(function (f, i) {
-          return '<div class="lbl-qrow' + (i === 0 ? " active" : "") + '"><span class="lbl-qnum">' + (i + 1) + '</span><span class="lbl-qtext"><strong>' + esc(f.name) + "</strong><small>" + formatBytes(f.size) + "</small></span></div>";
+          return '<button type="button" class="lbl-qrow' + (i === 0 ? " active" : "") + '" data-qindex="' + i + '"><span class="lbl-qnum">' + (i + 1) + '</span><span class="lbl-qtext"><strong>' + esc(f.name) + "</strong><small>" + formatBytes(f.size) + "</small></span></button>";
         }).join("");
+        qList.querySelectorAll("[data-qindex]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const idx = Number(b.dataset.qindex);
+            if (!idx || !state.files[idx]) return;
+            const picked = state.files.splice(idx, 1)[0];
+            state.files.unshift(picked);
+            renderFileQueue();
+            loadInputWave();
+          });
+        });
       }
     }
 
@@ -2687,6 +2697,7 @@
       if (isLiveAudio) return;
       if (!state.files.length) {
         state.previewBuffer = null;
+        state.seekTo = 0;
         if (empty && tool.requiresFile !== false) empty.hidden = false;
         if (deck && tool.requiresFile !== false) deck.hidden = true;
         if (inCard) inCard.hidden = true;
@@ -2829,23 +2840,38 @@
       guideDrawer.addEventListener("click", function (e) { if (e.target === guideDrawer) setG(false); });
     }
 
-    if (playEl) playEl.addEventListener("click", function () {
+    function startPlayback(from) {
       if (!state.previewBuffer) return;
       const ac = audioContext();
       if (ac.state === "suspended" && ac.resume) ac.resume();
       stopPlayback();
+      const dur = Math.max(0.01, state.previewBuffer.duration);
+      const offset = clamp(from || 0, 0, Math.max(0, dur - 0.05));
       const src = ac.createBufferSource();
       src.buffer = state.previewBuffer;
       src.connect(ac.destination);
       src.onended = stopPlayback;
-      src.start();
+      src.start(0, offset);
       state.playSource = src;
-      const t0 = ac.currentTime, dur = Math.max(0.01, state.previewBuffer.duration);
+      state.seekTo = offset;
+      const t0 = ac.currentTime;
       state.playTimer = setInterval(function () {
-        const elap = Math.min(dur, ac.currentTime - t0);
+        const elap = Math.min(dur, offset + (ac.currentTime - t0));
         if (timeEl) timeEl.textContent = formatTime(elap) + " / " + formatTime(dur);
         if (headEl) headEl.style.left = clamp((elap / dur) * 100, 0, 100) + "%";
       }, 45);
+    }
+    if (playEl) playEl.addEventListener("click", function () { startPlayback(state.seekTo || 0); });
+    if (waveEl) waveEl.addEventListener("click", function (e) {
+      if (!state.previewBuffer) return;
+      const rect = waveEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const pct = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      const t = pct * state.previewBuffer.duration;
+      state.seekTo = t;
+      if (headEl) headEl.style.left = (pct * 100) + "%";
+      if (timeEl) timeEl.textContent = formatTime(t) + " / " + formatTime(state.previewBuffer.duration);
+      if (state.playSource) startPlayback(t);
     });
     if (stopEl) stopEl.addEventListener("click", stopPlayback);
 
