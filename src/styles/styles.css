@@ -434,7 +434,7 @@ body{
   box-shadow:var(--shadow-xs);
   transition:border-color .18s, box-shadow .18s;
 }
-.trust-item:hover{border-color:var(--line-strong);box-shadow:var(--shadow-sm)}
+
 .trust-item .t-ico{
   flex:none;
   width:34px;height:34px;
@@ -846,7 +846,7 @@ body{
   box-shadow:var(--shadow-xs);
   transition:border-color .18s, box-shadow .18s;
 }
-.home-faq-item:hover{border-color:var(--line-strong);box-shadow:var(--shadow-sm)}
+
 .home-faq-item h3{
   margin:0 0 8px;
   font-size:var(--font-base);

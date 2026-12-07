@@ -729,6 +729,10 @@
     if (heroSample) heroSample.onclick = () => loadSampleStickers();
     const hero = $("#st-empty-hero");
     if (hero) {
+      hero.addEventListener("click", e => {
+        if (e.target.closest("#st-hero-sample")) return;
+        pickFile();
+      });
       hero.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
       hero.addEventListener("drop", e => {
         e.preventDefault();
