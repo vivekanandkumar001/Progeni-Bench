@@ -614,8 +614,9 @@
     }
   }
   if (typeof document !== "undefined") {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", autoMount);
-    else setTimeout(autoMount, 0);
+    // Run immediately: scripts load at the end of <body>, so #app already
+    // exists. autoMount retries itself while lazy toolkits build their DOM.
+    autoMount();
   }
 
   return { mount, unmount, enhanceSelects };
