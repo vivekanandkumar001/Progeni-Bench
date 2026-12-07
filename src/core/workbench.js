@@ -606,7 +606,12 @@
         if (entry) { name = entry.name; cat = entry.category || ""; }
       }
     } catch (e) {}
-    try { mount({ title: name, badge: "Zero uploads", chipText: cat, backHref: "/", backLabel: "All tools" }); } catch (e) {}
+    try {
+      mount({ title: name, badge: "Zero uploads", chipText: cat, backHref: "/", backLabel: "All tools" });
+    } catch (e) {
+      if (autoMountAttempts++ < 100) setTimeout(autoMount, 500);
+      else { try { document.documentElement.setAttribute("data-wb-mount-error", String(e && e.message || e)); } catch (_) {} }
+    }
   }
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", autoMount);
