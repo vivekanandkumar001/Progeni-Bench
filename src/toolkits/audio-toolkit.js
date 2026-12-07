@@ -432,9 +432,10 @@
       case "mp3": return ["-c:a", "libmp3lame", "-b:a", br + "k"];
       case "m4a": return ["-c:a", "aac", "-b:a", br + "k", "-f", "ipod"];
       case "ogg": return ["-c:a", "libvorbis", "-b:a", br + "k"];
-      // libopus only accepts 48/24/16/12/8 kHz. Pin its native 48 kHz so a
-      // 44.1 kHz decoded input is resampled instead of crashing the wasm encoder.
-      case "opus": return ["-c:a", "libopus", "-b:a", br + "k", "-ar", "48000", "-f", "opus"];
+      // libopus crashes inside this wasm build (memory access out of bounds),
+      // so use FFmpeg's native experimental Opus encoder, which works.
+      // It needs -strict -2 and always runs at 48 kHz.
+      case "opus": return ["-c:a", "opus", "-strict", "-2", "-b:a", br + "k", "-ar", "48000", "-f", "opus"];
       case "flac": return ["-c:a", "flac"];
       case "aiff": return ["-c:a", "pcm_s16be", "-f", "aiff"];
       case "wav": return ["-c:a", "pcm_s16le"];

@@ -81,7 +81,7 @@
     { value: "wav", label: "WAV (.wav)" },
     { value: "m4a", label: "M4A / AAC (.m4a)" },
     { value: "ogg", label: "OGG Vorbis (.ogg)" },
-    /* Opus output hidden: libopus crashes in the current wasm build. */
+    { value: "opus", label: "Opus (.opus)" },
     { value: "flac", label: "FLAC (.flac)" },
     { value: "aiff", label: "AIFF (.aiff)" }
   ];
@@ -198,7 +198,7 @@
       "Preview the result and download it. If the requested format is unavailable, Bench says so instead of faking the output."
     ],
     limitations:
-      "MP3 output uses libmp3lame and AAC uses FFmpeg's encoder; both are lossy and re-encoding lossy audio again can add artefacts. Very long files are bounded by the 30-minute / 100 MB limits. The first conversion downloads the ~31 MB engine.",
+      "MP3 output uses libmp3lame, AAC uses FFmpeg's encoder and Opus uses FFmpeg's experimental native encoder (lower quality than libopus); all are lossy and re-encoding lossy audio again can add artefacts. Very long files are bounded by the 30-minute / 100 MB limits. The first conversion downloads the ~31 MB engine.",
     useCases: ["Turn a WAV recording into a small MP3.", "Convert an M4A voice memo to WAV for editing.", "Produce a FLAC master from a lossless source."],
     faq: [
       { q: "Which formats can I convert between?", a: "MP3, WAV, FLAC, AAC/M4A, OGG Vorbis, Opus and AIFF in any direction the encoder supports, plus any other format your browser can decode." },
