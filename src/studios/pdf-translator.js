@@ -23,6 +23,25 @@
     ["SK", "Slovak"], ["SL", "Slovenian"], ["SV", "Swedish"],
     ["TR", "Turkish"], ["UK", "Ukrainian"], ["ZH", "Chinese"]
   ];
+  // Script-aware font stacks. Canvas can only draw glyphs the device actually
+  // has, so every non-Devanagari target falls back through common system fonts.
+  const RTL_SCRIPTS = new Set(["ar", "ur", "fa"]);
+  function scriptCode(language) {
+    return String(language || "").toLowerCase().split("-")[0];
+  }
+  function fontStackFor(language) {
+    const code = scriptCode(language);
+    if (code === "hi" || code === "hinglish") return '"Noto Sans Devanagari", sans-serif';
+    if (RTL_SCRIPTS.has(code)) return '"Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif';
+    if (code === "ja") return '"Yu Gothic", "Hiragino Sans", sans-serif';
+    if (code === "ko") return '"Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+    if (code === "zh") return '"Microsoft YaHei", "PingFang SC", sans-serif';
+    if (code === "ru" || code === "uk" || code === "bg") return '"Segoe UI", Arial, sans-serif';
+    return "Arial, Helvetica, sans-serif";
+  }
+  function isRtlLanguage(language) {
+    return RTL_SCRIPTS.has(scriptCode(language));
+  }
   const SOURCES = [
     ["", "Auto-detect"], ["AR", "Arabic"], ["BG", "Bulgarian"],
     ["CS", "Czech"], ["DA", "Danish"], ["DE", "German"], ["EL", "Greek"],
@@ -606,7 +625,7 @@
     return { translations, detectedLanguages: [...detectedLanguages], warnings };
   }
 
-  function addTextPage(pdf, width, height, blocks, mode, pageNumber, overflow) {
+  function addTextPage(pdf, width, height, blocks, mode, pageNumber, overflow, language) {
     const canvas = document.createElement("canvas");
     const scale = Math.min(1.5, Math.sqrt(MAX_PAGE_PIXELS / (width * height)));
     canvas.width = Math.max(600, Math.ceil(width * scale));
@@ -616,9 +635,11 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const pad = Math.max(32, canvas.width * 0.055);
     const maxWidth = canvas.width - pad * 2;
+    const fontStack = fontStackFor(language);
+    const rtl = isRtlLanguage(language);
     let y = pad + 22;
     ctx.fillStyle = "#1f2937";
-    ctx.font = `bold ${Math.max(16, canvas.width * 0.018)}px "Noto Sans Devanagari", sans-serif`;
+    ctx.font = `bold ${Math.max(16, canvas.width * 0.018)}px ${fontStack}`;
     ctx.fillText(mode === "bilingual" ? `Page ${pageNumber} · Source and translation` : `Translated page ${pageNumber}`, pad, y);
     y += 30;
     const fontSize = Math.max(12, Math.min(18, canvas.width * 0.012));
@@ -634,7 +655,7 @@
     }
     for (const item of contents) {
       const labelHeight = item.label ? 22 : 0;
-      ctx.font = `${fontSize}px "Noto Sans Devanagari", sans-serif`;
+      ctx.font = `${fontSize}px ${fontStack}`;
       const lines = wrapText(ctx, item.text, maxWidth);
       const availableLines = Math.floor((canvas.height - pad - y - labelHeight - 16) / lineHeight);
       if (availableLines < 1) {
@@ -642,17 +663,28 @@
         continue;
       }
       if (item.label) {
+        // Labels are English UI text: always draw them left-to-right.
         ctx.fillStyle = "#475569";
-        ctx.font = `bold ${Math.max(11, fontSize - 2)}px "Noto Sans Devanagari", sans-serif`;
+        ctx.font = `bold ${Math.max(11, fontSize - 2)}px ${fontStack}`;
+        ctx.direction = "ltr";
+        ctx.textAlign = "left";
         ctx.fillText(item.label, pad, y);
         y += labelHeight;
       }
       ctx.fillStyle = "#111827";
-      ctx.font = `${fontSize}px "Noto Sans Devanagari", sans-serif`;
+      ctx.font = `${fontSize}px ${fontStack}`;
       const visibleLines = lines.slice(0, availableLines);
+      if (rtl) {
+        ctx.direction = "rtl";
+        ctx.textAlign = "right";
+      }
       for (const line of visibleLines) {
-        ctx.fillText(line, pad, y);
+        ctx.fillText(line, rtl ? canvas.width - pad : pad, y);
         y += lineHeight;
+      }
+      if (rtl) {
+        ctx.direction = "ltr";
+        ctx.textAlign = "left";
       }
       y += 16;
       if (visibleLines.length < lines.length) {
@@ -668,14 +700,14 @@
     );
   }
 
-  async function addContinuationPages(pdf, width, height, pending, pageNumber, quality) {
+  async function addContinuationPages(pdf, width, height, pending, pageNumber, quality, language) {
     let remaining = pending;
     while (remaining.length) {
       if (pdf.getPageCount() >= MAX_OUTPUT_PAGES) {
         throw new Error(`The translated document would exceed the ${MAX_OUTPUT_PAGES}-page output limit.`);
       }
       const next = [];
-      const page = addTextPage(pdf, width, height, remaining, "continuation", pageNumber, next);
+      const page = addTextPage(pdf, width, height, remaining, "continuation", pageNumber, next, language);
       await embedCanvasPage(pdf, page.canvas, { width, height });
       page.canvas.width = page.canvas.height = 0;
       if (overflowUnchanged(remaining, next)) {
@@ -694,8 +726,10 @@
     page.drawImage(image, { x: 0, y: 0, width: dimensions.width, height: dimensions.height });
   }
 
-  async function renderTranslatedPage(pdf, page, extractedBlocks, translations, mode, pageNumber, quality, renderBudget) {
+  async function renderTranslatedPage(pdf, page, extractedBlocks, translations, mode, pageNumber, quality, renderBudget, language) {
     const viewport = page.getViewport({ scale: 1 });
+    const fontStack = fontStackFor(language);
+    const rtl = isRtlLanguage(language);
     let canvas = null;
     let ctx = null;
     let renderedScale = 1;
@@ -732,13 +766,21 @@
         ctx.fillStyle = "#fff";
         ctx.fillRect(Math.max(0, sx - 2), Math.max(0, sy - 2), Math.max(0, Math.min(canvas.width - sx, sw + 4)), Math.max(0, Math.min(canvas.height - sy, sh + 4)));
         const size = Math.max(9, Math.min(block.fontSize * renderedScale, sh * 0.9));
-        ctx.font = `${size}px "Noto Sans Devanagari", sans-serif`;
+        ctx.font = `${size}px ${fontStack}`;
         const lines = wrapText(ctx, block.translation, Math.max(20, sw));
         const lineHeight = size * 1.25;
         const available = Math.max(1, Math.floor((sh - 2) / lineHeight));
         const visibleLines = lines.slice(0, available);
         ctx.fillStyle = "#111827";
-        visibleLines.forEach((line, index) => ctx.fillText(line, Math.max(0, sx), Math.max(size, sy + size + index * lineHeight), sw));
+        if (rtl) {
+          ctx.direction = "rtl";
+          ctx.textAlign = "right";
+        }
+        visibleLines.forEach((line, index) => ctx.fillText(line, rtl ? Math.min(canvas.width, sx + sw) : Math.max(0, sx), Math.max(size, sy + size + index * lineHeight), sw));
+        if (rtl) {
+          ctx.direction = "ltr";
+          ctx.textAlign = "left";
+        }
         if (lines.length > visibleLines.length) {
           overflow.push({ label: "Translation", text: lines.slice(visibleLines.length).join("\n") });
           quality.push(`Page ${pageNumber}: a long translated block continued on an extra page.`);
@@ -746,13 +788,13 @@
       }
       await embedCanvasPage(pdf, canvas, { width: viewport.width, height: viewport.height });
       canvas.width = canvas.height = 0;
-      await addContinuationPages(pdf, viewport.width, viewport.height, overflow, pageNumber, quality);
+      await addContinuationPages(pdf, viewport.width, viewport.height, overflow, pageNumber, quality, language);
     } else {
       const cleanBlocks = translated.map(block => ({ ...block, translation: block.translation }));
       const cleanOverflow = [];
-      const cleanCanvas = addTextPage(pdf, viewport.width, viewport.height, cleanBlocks, mode, pageNumber, cleanOverflow);
+      const cleanCanvas = addTextPage(pdf, viewport.width, viewport.height, cleanBlocks, mode, pageNumber, cleanOverflow, language);
       await embedCanvasPage(pdf, cleanCanvas.canvas, { width: viewport.width, height: viewport.height });
-      await addContinuationPages(pdf, viewport.width, viewport.height, cleanOverflow, pageNumber, quality);
+      await addContinuationPages(pdf, viewport.width, viewport.height, cleanOverflow, pageNumber, quality, language);
     }
   }
 
@@ -840,7 +882,7 @@
       if (pdf.getPageCount() >= MAX_OUTPUT_PAGES) {
         throw new Error(`The translated document would exceed the ${MAX_OUTPUT_PAGES}-page output limit.`);
       }
-      await renderTranslatedPage(pdf, page, blocks, translations, options.mode, pageNumber, pageIssues, renderBudget);
+      await renderTranslatedPage(pdf, page, blocks, translations, options.mode, pageNumber, pageIssues, renderBudget, options.targetLang);
       quality.push(...pageIssues);
       pageQuality.push({
         page: pageNumber,
@@ -987,6 +1029,21 @@
   }
 
   function mount() {
+    // Honest UI note: canvas output can only use fonts installed on this device.
+    if (!el("pdf-font-note")) {
+      const note = document.createElement("span");
+      note.className = "pdf-help";
+      note.id = "pdf-font-note";
+      note.textContent = "Output text is drawn with fonts installed on this device. Arabic/Urdu, CJK and Cyrillic results may look different on other devices, so check the downloaded PDF before sharing.";
+      const anchor = el("pdf-hinglish-note");
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(note, anchor.nextSibling);
+    }
+    const targetSelect = el("pdf-target-language");
+    if (targetSelect) {
+      const describedBy = new Set((targetSelect.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+      describedBy.add("pdf-font-note");
+      targetSelect.setAttribute("aria-describedby", [...describedBy].join(" "));
+    }
     const drop = el("pdf-drop");
     const input = el("pdf-file");
     drop.addEventListener("click", () => input.click());

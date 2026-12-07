@@ -283,7 +283,7 @@ function studioBody() {
   <aside class="tk-hero-side" aria-label="Studio highlights">
     <span class="tk-trust-pill"><span aria-hidden="true">&#128274;</span> 100% local · no upload · no signup</span>
     <section class="tk-start-card">
-      <span class="tk-kicker">Two steps</span>
+      <span class="tk-kicker">Three steps</span>
       <h2>Fixed chain, honest output</h2>
       <ol class="tk-step-list"><li><b>01</b> Add audio</li><li><b>02</b> Run chain</li><li><b>03</b> Export MP3</li></ol>
     </section>
@@ -302,7 +302,7 @@ ${studioQuickAnswer}
     <span class="tk-kicker">Workspace</span>
     <h2>Run a predictable audio chain</h2>
   </div>
-  <p>Static guide below. JavaScript mounts the interactive studio in the same two-pane layout.</p>
+  <p>The guide below explains the workflow. With JavaScript enabled, the interactive studio appears in the same two-pane layout.</p>
 </section>
 <section class="itk-grid tk-studio-static">
   <div class="itk-panel tk-panel">
@@ -322,7 +322,7 @@ ${studioQuickAnswer}
     <div class="tool-links tk-links">
       <a href="/audio/trimmer/">${icons.toolIcon('audio', 'trimmer')} Audio Trimmer</a>
       <a href="/audio/convert/">${icons.toolIcon('audio', 'convert')} Audio Converter</a>
-      <a href="/audio/loudness-normalizer/">${icons.toolIcon('audio', 'loudness-normalizer')} Loudness Normalizer</a>
+      <a href="/audio/loudness-normalizer/">${icons.toolIcon('audio', 'loudness-normalizer')} Loudness Normaliser</a>
       <a href="/audio/fade/">${icons.toolIcon('audio', 'fade')} Fade In / Out</a>
     </div>
     <p><a class="btn" href="/audio/">Browse every audio tool</a></p>

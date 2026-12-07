@@ -373,7 +373,7 @@
       },
       {
         "q": "Does the tool support dithering to blend color transitions?",
-        "a": "Yes. You can toggle error-diffusion dithering on or off depending on whether you prefer smooth color blending or hard, clean stitch boundaries."
+        "a": "No. Floyd–Steinberg dithering is offered only in the cross-stitch chart tool; the embroidery simplifier focuses on smooth median-cut colour reduction."
       },
       {
         "q": "How can I transfer the finished design onto fabric?",
@@ -448,11 +448,11 @@
       },
       {
         "q": "Can I control how many thumbnail frames are captured?",
-        "a": "Yes. You can specify capture intervals or total frame count across the duration of the video."
+        "a": "Yes. You choose the total frame count (4–48) and frames are sampled evenly across the video duration."
       },
       {
         "q": "Are timecodes stamped onto each extracted thumbnail?",
-        "a": "Yes. The contact sheet bakes exact SMPTE or HH:MM:SS timecodes into each thumbnail cell for precise video navigation."
+        "a": "Yes. Each thumbnail cell is stamped with an MM:SS.mmm timestamp and frame index; the CSV export uses HH:MM:SS.mmm."
       }
     ]
   },
@@ -633,7 +633,7 @@
       },
       {
         "q": "Which record is kept when duplicates are detected?",
-        "a": "You can choose keeper rules to retain either the first-seen entry, the most complete record, or the newest timestamped row."
+        "a": "The first-seen row is kept as the primary contact and later duplicates are removed; there is no keeper-rule choice."
       },
       {
         "q": "Are sensitive personal contacts uploaded to external cloud storage?",
@@ -820,18 +820,18 @@
     "limits": "Filters out internal browser schemes (javascript:, data:, chrome:, file:). Does not scrape or archive the full offline text content of linked web pages.",
     "privacy": "Your saved articles and reading links never leave your browser sandbox. Bench reads the bookmark file locally, keeps the parsed list in memory, and exports a standalone HTML reading list.",
     "useCases": [
-      "Reading List Digest Creation: Convert cluttered browser bookmark folders into a clean Markdown checklist for reading later in Obsidian or Notion.",
-      "Domain-Grouped Research Lists: Group saved research bookmarks by website domain to organize sources for research papers and articles.",
-      "Curated Resource Sharing: Format saved web links into shareable text summaries for team wikis, newsletters, and email digests."
+      "Reading List Digest Creation: Convert cluttered browser bookmark folders into a clean offline HTML reading list for later reading.",
+      "Domain-Labelled Research Lists: Scan saved research bookmarks with each link's source domain shown as a label for quick source spotting.",
+      "Curated Resource Sharing: Package saved web links into a shareable HTML reading list for team wikis, newsletters, and email digests."
     ],
     "faq": [
       {
         "q": "What output formats can I generate from my bookmarks?",
-        "a": "You can copy or download your reading list as clean Markdown, structured HTML, or plain text link summaries."
+        "a": "The reading list downloads as one standalone HTML file (reading-list.html); there is no Markdown or plain-text export."
       },
       {
         "q": "Does the tool group links by website domain?",
-        "a": "Yes. You can toggle domain-based grouping to categorize articles and tools by their source publication."
+        "a": "No. Links stay in their original order; each preview row simply shows its source domain as a label."
       },
       {
         "q": "Can I copy the formatted reading list directly to my clipboard?",
@@ -872,7 +872,7 @@
       },
       {
         "q": "Can I inspect the cleaned SVG before downloading?",
-        "a": "Yes. You get a live side-by-side visual render and source code preview showing exactly what was sanitized."
+        "a": "Yes. A live visual preview renders the cleaned SVG in your browser so you can see the result before downloading."
       }
     ]
   },
@@ -994,20 +994,20 @@
     "cat": "Images",
     "name": "Panorama Carousel Splitter",
     "keyword": "Panorama Carousel Splitter",
-    "desc": "Seamlessly slice wide panoramic photos into 3 seamless square Instagram carousel tiles.",
+    "desc": "Slice wide panoramic photos into 2–6 seamless square Instagram carousel tiles.",
     "seoDesc": "Split panoramic photos into seamless Instagram carousel tiles in your browser. Slice wide landscape shots into 3 squares with zero uploads.",
-    "whatItDoes": "Splits ultra-wide panoramic photographs into 3 mathematically seamless square image tiles. Enables photographers and travelers to publish swipeable multi-slide panoramic carousels on Instagram and social feeds without ugly compression or letterboxing.",
+    "whatItDoes": "Splits ultra-wide panoramic photographs into 2–6 mathematically seamless square image tiles (3 by default). Enables photographers and travelers to publish swipeable multi-slide panoramic carousels on Instagram and social feeds without ugly compression or letterboxing.",
     "howToUse": [
       "Drag and drop an ultra-wide panoramic landscape photo file into the splitter.",
-      "The splitter segments the image width into 3 mathematically seamless adjacent square tiles.",
+      "The splitter segments the image width into 2–6 mathematically seamless adjacent square tiles (3 by default).",
       "Inspect the 3 carousel tiles rendered side-by-side in the preview pane.",
       "Click each tile to download the individual high-resolution square PNG image files."
     ],
-    "limits": "Slices images into 3 equal square segments. Requires wide landscape images with aspect ratio of at least 3:1 for optimal square proportions.",
+    "limits": "Slices images into 2–6 equal square segments (3 by default). Requires wide landscape images with aspect ratio of at least 3:1 for optimal square proportions.",
     "privacy": "Image slicing executes locally in Canvas memory. Your original landscape and vacation photos are never uploaded to any cloud server.",
     "useCases": [
       "Instagram Carousel Panoramas: Split wide panoramic landscape shots into 2 to 6 seamless swipeable carousel slides.",
-      "Multi-Post Photo Grids: Divide ultra-wide photography into contiguous square or 4:5 vertical photo posts.",
+      "Multi-Post Photo Grids: Divide ultra-wide photography into contiguous square carousel photo posts.",
       "Print Triptych Planning: Segment panoramic cityscape or nature photography into multi-panel wall art triptychs."
     ],
     "faq": [
@@ -1017,7 +1017,7 @@
       },
       {
         "q": "What aspect ratios are supported for carousel slides?",
-        "a": "You can divide into standard 1:1 squares or 4:5 vertical portrait tiles, which offer maximum screen real estate on mobile feeds."
+        "a": "Tiles are square when the panorama is tall enough (very wide images give slightly wider-than-tall slides); 4:5 vertical portraits are not supported."
       },
       {
         "q": "How are the split tiles numbered for upload?",
@@ -1054,7 +1054,7 @@
       },
       {
         "q": "Does the tool automatically suggest which photo to keep?",
-        "a": "Yes. The recommendation algorithm highlights the oldest original capture date or highest-resolution file as the keeper."
+        "a": "Yes. The recommendation marks the keeper by oldest file date first, then shortest filename."
       },
       {
         "q": "Are my private family photos uploaded to a cloud scanner?",
@@ -1128,11 +1128,11 @@
       },
       {
         "q": "Can I manually override dates for scanned photographs?",
-        "a": "Yes. You can edit dates for individual photos or batch-assign calendar dates to archival family photo scans."
+        "a": "Yes. You can correct dates for individual photos on their cards before exporting the timeline."
       },
       {
         "q": "Can I download a timeline rename plan for my photo collection?",
-        "a": "Yes. You can export a structured rename plan or download grouped photos organized by calendar day."
+        "a": "No. The timeline exports one self-contained photo-timeline.html; for a CSV/JSON rename plan use the Family Photo Date Organizer."
       }
     ]
   },
@@ -1169,7 +1169,7 @@
       },
       {
         "q": "Are original files modified on my hard drive without confirmation?",
-        "a": "No. Browser security prevents direct disk modification; you review the live rename plan and download the renamed files intentionally."
+        "a": "No. Browser security prevents direct disk modification; you review the live rename plan and export the HTML index plus CSV/JSON plan, then apply it yourself."
       }
     ]
   }

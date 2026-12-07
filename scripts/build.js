@@ -1167,7 +1167,71 @@ const privacyContent = `
   </section>
   <section class="static-card">
     <span class="static-card-num" aria-hidden="true">03</span>
-    <h2>3. Privacy questions</h2>
+    <h2>3. Legal Bases for Processing</h2>
+    <p>Where laws such as the EU/UK GDPR or India's Digital Personal Data Protection Act (DPDP Act) apply, we rely on these bases:</p>
+    <ul>
+      <li><strong>Contract</strong> - to provide the tools and features you ask for, including running PDF translation when you request it.</li>
+      <li><strong>Consent</strong> - for Microsoft Clarity analytics. Clarity loads only after you accept the analytics prompt, and you can withdraw consent at any time by clearing your choice or changing your browser settings.</li>
+      <li><strong>Legitimate interests</strong> - for security, abuse prevention, rate limiting and keeping the service available and reliable. We balance these interests against your rights, and this processing is limited to what those purposes need.</li>
+      <li><strong>Legal obligation</strong> - when we must keep or disclose information to comply with a valid legal requirement.</li>
+    </ul>
+    <p>Under the DPDP Act we rely on consent, and on the limited legitimate uses the Act allows (such as network security and prevention of fraud). We do not use your content for advertising.</p>
+  </section>
+  <section class="static-card">
+    <span class="static-card-num" aria-hidden="true">04</span>
+    <h2>4. Your Privacy Rights</h2>
+    <p>Depending on where you live, you may have some or all of these rights:</p>
+    <ul>
+      <li><strong>Access</strong> - ask what personal data we hold about you.</li>
+      <li><strong>Correction</strong> - ask us to fix inaccurate or incomplete data.</li>
+      <li><strong>Deletion (erasure)</strong> - ask us to delete data we still hold.</li>
+      <li><strong>Restriction or objection</strong> - ask us to limit or stop certain processing.</li>
+      <li><strong>Portability</strong> - receive eligible data in a structured, machine-readable format.</li>
+      <li><strong>Withdraw consent</strong> - for analytics, at any time. This does not affect processing that already happened.</li>
+      <li><strong>Complain</strong> - to your supervisory authority in the EU/EEA, the UK Information Commissioner's Office, or the Data Protection Board of India under the DPDP Act. California residents may also contact the California Attorney General or the CPPA.</li>
+      <li><strong>Grievance redressal</strong> - under the DPDP Act, you can first raise a grievance with us and then with the Data Protection Board if it is not resolved.</li>
+      <li><strong>Non-discrimination</strong> - we will not deny service or charge more because you exercised a privacy right.</li>
+    </ul>
+    <p>Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> to make a request. We may need to verify your identity, and some rights have legal exceptions. We do not sell personal information or use it for cross-context behavioral advertising. We respond within the time the law allows (for GDPR requests, normally one month; for CCPA requests, 45 days, with an extension where permitted).</p>
+  </section>
+  <section class="static-card">
+    <span class="static-card-num" aria-hidden="true">05</span>
+    <h2>5. How Long We Keep Data</h2>
+    <p>Most tool files never leave your device, so there is nothing for us to retain. For the limited server-side data:</p>
+    <table>
+      <thead><tr><th>Data</th><th>Typical retention</th></tr></thead>
+      <tbody>
+        <tr><td>Translation response cache (volatile server memory, to avoid duplicate charges)</td><td>Up to 5 minutes</td></tr>
+        <tr><td>Per-minute translation quota counter (keyed IP hash)</td><td>About 2 minutes</td></tr>
+        <tr><td>Daily translation quota counter and site-wide daily character counter</td><td>24 hours</td></tr>
+        <tr><td>Microsoft Clarity analytics</td><td>As configured in Clarity and Microsoft's retention settings</td></tr>
+        <tr><td>Support emails</td><td>Until your issue is resolved, then deleted when no longer needed</td></tr>
+        <tr><td>Server and security logs (Cloudflare and function logs)</td><td>Short-lived; kept only as long as needed for security, troubleshooting and legal requirements</td></tr>
+      </tbody>
+    </table>
+    <p>Data may be kept longer where the law requires it, or where it is needed to resolve a dispute or a security incident. The raw IP address is not stored in the quota database, and document text is never stored there.</p>
+  </section>
+  <section class="static-card">
+    <span class="static-card-num" aria-hidden="true">06</span>
+    <h2>6. International Transfers and Service Providers</h2>
+    <p>${SITE_NAME} is operated from India, and the providers below may process data outside India, including in the United States and the European Union. Where the law requires transfer safeguards, these providers' privacy documentation describes the mechanisms they rely on, such as Standard Contractual Clauses or adequacy decisions.</p>
+    <ul>
+      <li><strong>Cloudflare</strong> - hosts the site and runs the serverless function; also provides cookie-less web analytics.</li>
+      <li><strong>DeepL</strong> - translates the text you submit through PDF Translator.</li>
+      <li><strong>Google</strong> - may receive extracted text as a fallback translation provider if DeepL fails.</li>
+      <li><strong>Microsoft</strong> - provides Clarity analytics, only after you consent.</li>
+      <li><strong>Upstash</strong> - stores the translation quota counters in Redis.</li>
+    </ul>
+    <p>Each provider processes data under its own terms and privacy policy, available on its website. We do not add third-party advertising networks.</p>
+  </section>
+  <section class="static-card">
+    <span class="static-card-num" aria-hidden="true">07</span>
+    <h2>7. Children and Age Limits</h2>
+    <p>The tools are intended for people aged 13 or older. In the EU/EEA, you should be 16 or older unless a parent or guardian consents on your behalf; some EU member states set a lower age, never below 13. Where local law treats you as a child and requires parental consent - as India's DPDP Act does for people under 18 - that requirement applies. We do not knowingly collect personal data from children below the applicable age. If you believe a child has provided personal data, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we will delete it.</p>
+  </section>
+  <section class="static-card">
+    <span class="static-card-num" aria-hidden="true">08</span>
+    <h2>8. Privacy questions</h2>
     <div class="faq-list">
       <div class="faq-item"><strong>Does ${SITE_NAME} upload my files?</strong><p>Most tools process selected files locally in your browser. PDF Translator is the exception: it sends extracted text, not the PDF file, to DeepL for translation.</p></div>
       <div class="faq-item"><strong>Why is Microsoft Clarity used?</strong><p>Clarity helps us understand aggregate usage patterns and improve usability and performance. It is not used to upload your selected file contents.</p></div>
@@ -1186,6 +1250,27 @@ const termsContent = `
   <p>${SITE_NAME} provides browser-first digital utilities. Most file processing happens locally inside your browser. PDF Translator keeps the PDF local but sends extracted text to DeepL through a server-side function, and may send it to Google Translate if DeepL fails; the providers' own terms and privacy policies apply to that text.</p>
   <h2>3. Disclaimer of Warranties</h2>
   <p>All utilities, software routines, and calculations on ${SITE_NAME} are provided "as is" and "as available" without warranty of any kind.</p>
+  <h2>4. Acceptable Use</h2>
+  <p>You may use ${SITE_NAME} for lawful purposes. You agree not to:</p>
+  <ul>
+    <li>submit content you have no right to process, or content that is illegal, infringing, malicious or harmful;</li>
+    <li>overload, disrupt or probe the service or its infrastructure, bypass rate limits, or attempt unauthorized access;</li>
+    <li>send automated requests in a way that harms availability for other people;</li>
+    <li>resell the tools or present them as your own service.</li>
+  </ul>
+  <p>Because most processing happens in your browser, you are responsible for the files you choose and for keeping your own backups. We may suspend or limit access to protect the service, its providers or other users.</p>
+  <h2>5. Intellectual Property</h2>
+  <p>The ${SITE_NAME} name, design and software are owned by Progeni or its licensors and are protected by intellectual-property laws. You keep all rights to your own files and content - we claim no ownership over what you process. You get a personal, non-exclusive, non-transferable right to use the tools for their intended purpose. Some browser-side components are open-source software under their own licenses.</p>
+  <h2>6. Limitation of Liability</h2>
+  <p>To the maximum extent allowed by law, Progeni is not liable for indirect, incidental, special, consequential or punitive damages, or for lost data, lost profits or business interruption arising from your use of the service. Our total liability for any claim relating to the service is limited to the amount you paid us in the 12 months before the claim, which is zero for free use, except where the law does not allow that limit.</p>
+  <p>Nothing in these terms limits liability that cannot be limited by law, including for death or personal injury caused by negligence, or for fraud.</p>
+  <h2>7. Governing Law and Consumer Rights</h2>
+  <p>These terms are governed by the laws of India, and disputes are subject to the competent courts in India.</p>
+  <p>If you are a consumer in the EU/EEA, the UK or another country with mandatory consumer protections, nothing here removes those protections. You may bring proceedings in the courts of your country of residence, and the mandatory consumer rules of that country also apply where the law requires it. EU consumers can also get help from the European Consumer Centres network.</p>
+  <h2>8. Changes to These Terms</h2>
+  <p>We may update these terms as the service or the law changes. The current version is always at ${SITE_URL}/terms/. Material changes will be announced on the site or by another reasonable notice before they take effect. If you keep using ${SITE_NAME} after a change, you accept the updated terms; if you do not agree, stop using the service.</p>
+  <h2>9. Contact</h2>
+  <p>Questions about these terms: <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>. For privacy requests, see the <a href="/privacy/">Privacy Policy</a>.</p>
 `;
 const termsHtml = generateStaticPageHtml('terms', `Terms of Service: ${SITE_NAME} Online Utilities`, `Read the terms of service for using ${SITE_NAME} browser-based utilities. Free client-side tools provided with clear usage and limitation policies.`, `Terms of Service`, termsContent);
 if (!fs.existsSync(path.join(distDir, 'terms'))) fs.mkdirSync(path.join(distDir, 'terms'), { recursive: true });

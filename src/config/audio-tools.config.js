@@ -563,7 +563,7 @@
       formatOption(), bitrateOption()
     ],
     outputs: ["audio", "text"],
-    howTo: ["Add a recording.", "Pick a threshold, or lower it if quiet speech is being cut.", "Choose to strip silence or just map it.", "Export the result or copy the gap map."],
+    howTo: ["Add a recording.", "Pick a threshold, or lower it if quiet speech is being cut.", "Choose whether to strip all silence or trim only the leading and trailing silence.", "Export the result or copy the gap map."],
     limitations: "Aggressive thresholds can clip quiet speech. Removing silence changes timing, so do not use it on music.",
     useCases: ["Tighten a voice-over.", "Cut dead air from interviews.", "Find where the talking starts."]
   }));
@@ -701,7 +701,7 @@
     handler: "pitch",
     engine: "ffmpeg",
     status: "implemented",
-    summary: "Shift the pitch up or down. Speakers' pitch can be raised or lowered for anonymity or effects.",
+    summary: "Shift the pitch up or down. A speaker's pitch can be raised or lowered for anonymity or effects.",
     description:
       "Shifts pitch by resampling and compensating with time-stretch so the duration stays similar. " +
       "The result is an estimate and can introduce artefacts at large shifts.",
@@ -714,7 +714,7 @@
     ],
     outputs: ["audio"],
     howTo: ["Add a file.", "Choose how many semitones to shift.", "Export the shifted audio."],
-    limitations: "This build has no formant-preserving pitch shifter, so large shifts also change the perceived voice character and can sound artefacted. Small shifts (±2 semitones) are cleanest.",
+    limitations: "This build has no formant-preserving pitch shifter, so large shifts also change the perceived voice character and can introduce artefacts. Small shifts (±2 semitones) are cleanest.",
     useCases: ["Raise a voice for anonymity.", "Tune a recording slightly.", "Create a character voice."],
     reason: "No rubberband/formant filter is available in the shipped engine; pitch is achieved by resample + tempo compensation."
   }));
@@ -1001,7 +1001,7 @@
     handler: "record",
     engine: "media-recorder",
     requiresFile: false,
-    summary: "Record from your microphone in the browser, preview it and download a WAV or WebM/Opus file.",
+    summary: "Record from your microphone in the browser, preview it and download a WAV, WebM/Opus or MP3 file.",
     description:
       "Requests microphone access only when you click record, shows a live level meter and a timer, " +
       "and lets you trim and export the take. Nothing is uploaded.",
@@ -1019,7 +1019,7 @@
       "Stop, preview the recording and trim if needed.",
       "Download the file. It is created locally; nothing is uploaded."
     ],
-    limitations: "Microphone access must be allowed by the browser and the site's permissions policy. WAV export is lossless and large; WebM/Opus is smaller. Recording stops if you close the tab or revoke the microphone.",
+    limitations: "Microphone access must be allowed by the browser and the site's permissions policy. WAV export is lossless and large; WebM/Opus and MP3 are smaller. Recording stops if you close the tab or revoke the microphone.",
     useCases: ["Record a voice memo.", "Capture a quick podcast segment.", "Practise a presentation."]
   }));
 
@@ -1058,7 +1058,7 @@
     requiresFile: false,
     summary: "Play a signal through each channel to confirm left/right speakers and headphones are wired correctly.",
     description:
-      "Generates a spoken-style tone in the left, right or both channels so you can verify your output routing.",
+      "Generates a test tone in the left, right or both channels so you can verify your output routing.",
         seoDescription:
       "Play a generated tone through the left, right or both channels, or alternate between them, to confirm your speakers and headphones are wired correctly.",
     keywords: ["stereo test", "left right speaker test", "channel test", "check headphones"],
@@ -1083,8 +1083,8 @@
     handler: "tone",
     engine: "web-audio",
     requiresFile: false,
-    summary: "Generate a pure sine tone or a musical note at a chosen frequency and length, then download it.",
-    description: "Creates a precise sine wave you can play and download as WAV for testing speakers, hearing or equipment.",
+    summary: "Generate a sine, square, triangle or sawtooth tone at a chosen frequency and length, then download it.",
+    description: "Creates a precise tone you can play and download as WAV for testing speakers, hearing or equipment.",
         seoDescription:
       "Generate a precise sine tone or a musical note at any frequency from 20 Hz to 20 kHz, preview it and download it as a WAV for testing speakers or hearing.",
     keywords: ["tone generator", "sine wave generator", "audio test tone", "frequency generator"],
@@ -1134,7 +1134,7 @@
     handler: "metronome",
     engine: "web-audio",
     requiresFile: false,
-    summary: "A click track with adjustable tempo, time signature and accent for practice.",
+    summary: "A click track with adjustable tempo and time signature for practice.",
     description: "Plays accurate clicks at your chosen BPM with a louder accent on the downbeat.",
         seoDescription:
       "Play an accurate click track at any tempo from 30 to 300 BPM with a configurable time signature and a louder accent on the downbeat for practice sessions.",
@@ -1221,7 +1221,7 @@
     outputs: ["image"],
     howTo: ["Add an audio file.", "Set the size and colours.", "Download the PNG."],
     limitations: "The waveform is a peak envelope, not a true sample plot; it is designed for visual, not analytical, use.",
-    useCases: ["Make a visual for a podcast episode.", "Create a soundcloud-style preview image."]
+    useCases: ["Make a visual for a podcast episode.", "Create a SoundCloud-style preview image."]
   }));
 
   /* ------------------------------------------------------ F: metadata/diag */
@@ -1239,7 +1239,7 @@
       "Reads embedded tags and the audio properties your browser can decode, and shows them clearly. " +
       "It also reads raw ID3v1/ID3v2 tags directly from the bytes for files the browser cannot tag-decode.",
         seoDescription:
-      "Reads embedded tags and the audio properties your browser can decode, and shows them clearly. It also reads raw ID3v1/ID3v2 tags from raw bytes.",
+      "Reads embedded tags and the audio properties your browser can decode, and shows them clearly. It also reads ID3v1/ID3v2 tags directly from the file bytes.",
     keywords: ["audio metadata", "id3 viewer", "mp3 tags", "audio properties", "bitrate inspector"],
     options: [],
     outputs: ["text"],

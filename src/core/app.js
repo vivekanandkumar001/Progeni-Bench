@@ -53,7 +53,7 @@ function showClarityConsent() {
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Analytics consent");
   el.innerHTML =
-    '<p>We use Microsoft Clarity for anonymous usage analytics to improve the site. Accept or reject it - every tool works either way. <a href="/privacy/">Privacy Policy</a></p>' +
+    '<p>We use Microsoft Clarity for usage analytics such as heatmaps and session recordings to improve the site. Accept or reject it — every tool works either way. <a href="/privacy/">Privacy Policy</a></p>' +
     '<div class="consent-actions">' +
     '<button type="button" class="btn secondary btn-sm" data-consent="reject">Reject</button>' +
     '<button type="button" class="btn btn-sm" data-consent="accept">Accept</button>' +
@@ -302,7 +302,7 @@ function layout({ tool, body }) {
   // Release any object URLs from the previous tool view before we replace #app.
   if (app) revokeResultURLs(app);
 
-  let pageTitle = `${tool.name}: Free Online, No Upload | ${SITE_NAME}`;
+  let pageTitle = hasTranslationBackend ? `${tool.name}: Free Online PDF Tool | ${SITE_NAME}` : `${tool.name}: Free Online, No Upload | ${SITE_NAME}`;
   if (pageTitle.length > 60) pageTitle = `${tool.name}: Free Online | ${SITE_NAME}`;
   if (pageTitle.length > 60) pageTitle = `${tool.name} | ${SITE_NAME}`;
   if (pageTitle.length > 60) pageTitle = tool.name.slice(0, 60);
@@ -722,34 +722,51 @@ async function processTool(id, files) {
         const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${prodBrand}//Timetable//EN`];
         const days = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
         const hostDomain = SITE_URL ? new URL(SITE_URL).hostname : "bench.progeni.live";
-        // ICS timezone fix: treat times as UTC so the "Z" suffix is correct.
-        // Use Date.UTC() to construct dates from year/month/day + hour:minute,
-        // then format with explicit UTC components and a trailing "Z".
-        const fmt = x => {
-          const d = new Date(x);
-          const ms = d.getMilliseconds();
-          const paddedMs = String(ms).padStart(3, "0");
-          return d.getUTCFullYear()
-            + String(d.getUTCMonth() + 1).padStart(2, "0")
-            + String(d.getUTCDate()).padStart(2, "0")
-            + "T"
-            + String(d.getUTCHours()).padStart(2, "0")
-            + String(d.getUTCMinutes()).padStart(2, "0")
-            + String(d.getUTCSeconds()).padStart(2, "0")
-            + "."
-            + paddedMs
-            + "Z";
+        const p2 = n => String(n).padStart(2, "0");
+        // Calendar dates such as YYYY-MM-DD carry no timezone. Extract the
+        // parts and build a local Date, otherwise new Date("2024-09-15")
+        // means UTC midnight and the day shifts back in the Americas.
+        const parseCalendarDate = v => {
+          const s = String(v).trim();
+          let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+          if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+          m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+          if (m) {
+            const a = +m[1], b = +m[2];
+            // a > 12 can only be a day; otherwise keep the US MM/DD reading.
+            return a > 12 ? new Date(+m[3], b - 1, a) : new Date(+m[3], a - 1, b);
+          }
+          return null;
         };
+        // DTSTART/DTEND use floating local wall-clock time (no "Z", no TZID):
+        // the viewer's calendar shows 09:00 as 09:00 in their own timezone.
+        const fmtLocal = (d, hour, minute) =>
+          d.getFullYear()
+            + p2(d.getMonth() + 1)
+            + p2(d.getDate())
+            + "T"
+            + p2(hour)
+            + p2(minute)
+            + "00";
+        // DTSTAMP must be UTC per RFC 5545, so it keeps the "Z" suffix.
+        const fmtUtc = d =>
+          d.getUTCFullYear()
+            + p2(d.getUTCMonth() + 1)
+            + p2(d.getUTCDate())
+            + "T"
+            + p2(d.getUTCHours())
+            + p2(d.getUTCMinutes())
+            + p2(d.getUTCSeconds())
+            + "Z";
+        const stamp = fmtUtc(new Date());
         const clock = (hour, minute) => String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
         const events = [];
         rows.slice(1).forEach((r, i) => {
-          let d = date >= 0 && r[date] ? new Date(r[date]) : nextDay(days[(r[day] || "").toLowerCase()]);
+          let d = date >= 0 && r[date] && String(r[date]).trim() ? parseCalendarDate(r[date]) : nextDay(days[(r[day] || "").toLowerCase()]);
           if (!d || isNaN(d.getTime())) return;
           const [sh, sm] = (r[start] || "09:00").split(":").map(Number), [eh, em] = (r[end] || "10:00").split(":").map(Number);
-          const a = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), sh, sm, 0));
-          const b = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), eh, em, 0));
           const summary = String(r[title] || "Class").replace(/[,;]/g, " ");
-          ics.push("BEGIN:VEVENT", `UID:ph-${Date.now()}-${i}@${hostDomain}`, `DTSTAMP:${fmt(a)}`, `DTSTART:${fmt(a)}`, `DTEND:${fmt(b)}`, `SUMMARY:${summary}`, "RRULE:FREQ=WEEKLY;COUNT=16", "END:VEVENT");
+          ics.push("BEGIN:VEVENT", `UID:ph-${Date.now()}-${i}@${hostDomain}`, `DTSTAMP:${stamp}`, `DTSTART:${fmtLocal(d, sh, sm)}`, `DTEND:${fmtLocal(d, eh, em)}`, `SUMMARY:${summary}`, "RRULE:FREQ=WEEKLY;COUNT=16", "END:VEVENT");
           events.push({
             title: summary,
             when: d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
@@ -789,7 +806,7 @@ async function processTool(id, files) {
           `}
           <div class="tt-rule">
             <span class="tt-rule-badge">iCal</span>
-            <div><strong>Weekly repeat included</strong><small>RRULE:FREQ=WEEKLY;COUNT=16 · times exported in UTC so calendar apps read them correctly.</small></div>
+            <div><strong>Weekly repeat included</strong><small>RRULE:FREQ=WEEKLY;COUNT=16 · times are local to the viewer, so 09:00 stays 09:00 in every calendar.</small></div>
           </div>
           <div class="tt-actions">
             <button class="btn" id="dl">Download timetable.ics</button>
@@ -2053,7 +2070,7 @@ function home() {
   }
 
   const trustHtml = [
-    { ico: benchIcon("lock"), title: "Local processing by default", body: "Most selected files stay in your browser. PDF Translator sends extracted text to DeepL, not the PDF itself. Analytics is disclosed in Privacy." },
+    { ico: benchIcon("lock"), title: "Local processing by default", body: "Most selected files stay in your browser. PDF Translator may send extracted text to DeepL, not the PDF itself. Analytics use is disclosed in the Privacy Policy." },
     { ico: benchIcon("zap"), title: "Instant, no waiting", body: "No queues, no render farms. Results appear as soon as you drop a file." },
     { ico: benchIcon("user-round-x"), title: "No account, ever", body: "No signup, no passwords, no subscriptions. Open a tool and get to work." },
     { ico: benchIcon("wrench"), title: `${TOOLS.length + 42 + 48} tools across three toolkits`, body: `${TOOLS.length} core utilities, 42 image tools, and 48 audio tools for crafters, creators and desk workers.` }
@@ -2099,7 +2116,7 @@ function home() {
 
     <section class="privacy-band">
       <h2>Local file processing, with clear exceptions and disclosure</h2>
-      <p>Most ${esc(SITE_NAME)} tools process selected files locally in your browser. PDF Translator keeps PDF pages on your device but sends extracted text blocks to DeepL through a server-side function. The site uses Microsoft Clarity for aggregate usage analytics. Review the <a href="/privacy/">Privacy Policy</a> before using sensitive files.</p>
+      <p>Most ${esc(SITE_NAME)} tools process selected files locally in your browser. PDF Translator keeps PDF pages on your device but may send extracted text blocks to DeepL through a server-side function. The site uses Microsoft Clarity for usage analytics such as heatmaps and session recordings. Review the <a href="/privacy/">Privacy Policy</a> before using sensitive files.</p>
       <div class="privacy-points">
         <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>Local by default.</b> Files stay on your device in most tools; PDF Translator sends extracted text to DeepL.</span></div>
         <div class="pp"><span class="pp-tick" aria-hidden="true">✓</span><span><b>No account required.</b> Immediate access — no signup, passwords or subscriptions.</span></div>
@@ -2109,7 +2126,7 @@ function home() {
 
     <section class="category-directory">
       <h2>Browse utilities by category</h2>
-      <p>Every utility runs 100% client-side in your web browser. Pick a category below to jump straight to a specialised file tool.</p>
+      <p>Every utility processes your files in your browser; PDF Translator may send extracted text to DeepL when on-device translation isn't available. Pick a category below to jump straight to a specialised file tool.</p>
       <div class="category-blocks"></div>
     </section>
   `;
@@ -2124,7 +2141,7 @@ function home() {
       <h3>${esc(cat)}</h3>
       <ul>
         ${TOOLS.filter(t => t.cat === cat).map(t => `
-          <li><a href="/tools/${t.id}/">${benchToolIcon("core", t.id, t.icon)} ${esc(t.name)}</a> — <span class="cat-desc">${esc(t.desc.slice(0, 70))}…</span></li>
+          <li><a href="/tools/${t.id}/">${benchToolIcon("core", t.id, t.icon)} ${esc(t.name)}</a> — <span class="cat-desc">${esc(t.desc.length > 70 ? t.desc.slice(0, 70) + "…" : t.desc)}</span></li>
         `).join('')}
       </ul>
     </div>
@@ -2863,7 +2880,7 @@ function mountCoreStudioPro(tool, accept, multi) {
       title: "Expected CSV Columns",
       items: [
         "<b>Subject / Course:</b> Name of class or lecture",
-        "<b>Day or Date:</b> Day name (e.g. Mon) or YYYY-MM-DD",
+        "<b>Day or Date:</b> Full day name (e.g. Monday) or YYYY-MM-DD",
         "<b>Time range:</b> Start and end times (e.g. 09:00 - 10:30)",
         "<b>Recurrence:</b> Builds 16-week repeating series (.ics)"
       ]
@@ -2908,7 +2925,7 @@ function mountCoreStudioPro(tool, accept, multi) {
       title: "Calendar Cleanup",
       items: [
         "<b>Duplicate removal:</b> Matches summary &amp; start/end times",
-        "<b>Alarm sanitization:</b> Strips corrupted alarm triggers",
+        "<b>Alarm preservation:</b> Existing alarms stay inside kept events",
         "<b>Standard export:</b> Emits valid RFC 5545 .ics calendars",
         "<b>Compatibility:</b> Works with Google, Apple &amp; Outlook"
       ]
@@ -2926,8 +2943,8 @@ function mountCoreStudioPro(tool, accept, multi) {
       title: "Reading List Specs",
       items: [
         "<b>Offline export:</b> Single HTML document for offline reading",
-        "<b>Sanitization:</b> Strips unsafe scripts &amp; trackers",
-        "<b>Organization:</b> Groups links cleanly by category",
+        "<b>Sanitization:</b> Strips unsafe scripts &amp; URL schemes",
+        "<b>Organization:</b> Keeps links in their original order",
         "<b>Zero uploads:</b> Processed entirely in your browser"
       ]
     },
@@ -2946,7 +2963,7 @@ function mountCoreStudioPro(tool, accept, multi) {
         "<b>Mobile 9:16:</b> 1080×1920 &amp; 720×1280 vertical video",
         "<b>Captions:</b> Keep text within central visible zone",
         "<b>UI Avoidance:</b> Avoids TikTok/Reels buttons &amp; headers",
-        "<b>Overlay export:</b> Download transparent PNG guide"
+        "<b>Overlay export:</b> Download a PNG guide overlay"
       ]
     },
     "audio-chapters": {
@@ -3022,7 +3039,7 @@ function mountCoreStudioPro(tool, accept, multi) {
                 <button type="button" class="cmp-hero-drop drop" id="${isChapters ? "core-hero-sample" : "drop"}">
                   <span class="cmp-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
                   <strong>${isChapters ? "Click to load sample chapters or paste timestamps on the left" : `Drop your file here or click to open`}</strong>
-                  <span class="cmp-hero-sub">${esc(tool.desc)} Everything stays locally in your browser.</span>
+                  <span class="cmp-hero-sub">${esc(tool.desc)} Everything stays local in your browser.</span>
                 </button>
                 <div class="cmp-hero-samples" style="grid-template-columns:minmax(220px,340px);justify-content:center">
                   <button type="button" class="cmp-sample-tile" id="core-sample-card">
@@ -3378,7 +3395,7 @@ function toolPage(id) {
           <div class="pdf-field">
             <label for="pdf-target-language">Target language</label>
             <select id="pdf-target-language" aria-describedby="pdf-hinglish-note"></select>
-            <span class="pdf-help" id="pdf-hinglish-note" hidden>Hinglish is Hindi translated by DeepL and then romanized; natural English-Hindi mixing is not guaranteed.</span>
+            <span class="pdf-help" id="pdf-hinglish-note" hidden>Hinglish is Hindi translated and then romanized; natural English-Hindi mixing is not guaranteed.</span>
           </div>
           <div class="pdf-field">
             <label for="pdf-translation-style">Translation style</label>
@@ -4041,7 +4058,7 @@ function toolPage(id) {
             <h2 id="cs-date-input-title">Your CSV file</h2>
             <p class="cs-hint">Upload a CSV with a header row. Mixed date formats are detected and flagged before conversion.</p>
             ${body}
-            <p class="cs-formats">Accepts .csv / text-csv. Quoted values and multiple separators are handled. Everything stays on your device.</p>
+            <p class="cs-formats">Accepts .csv / text-csv. Quoted values and embedded line breaks are handled. Everything stays on your device.</p>
           </section>
           <aside class="cs-panel cs-guide" aria-labelledby="cs-date-guide-title">
             <h2 id="cs-date-guide-title">How normalization works</h2>
@@ -4142,7 +4159,7 @@ function toolPage(id) {
               </label>
             </div>
             ${body}
-            <p class="vz-formats">Accepts MP4, WebM, MOV clips or a still image. The first frame is used for the guide.</p>
+            <p class="vz-formats">Accepts MP4, WebM, MOV clips or a still image. A frame near the start is used for the guide.</p>
           </section>
           <aside class="vz-panel vz-guide" aria-labelledby="vz-guide-title">
             <h2 id="vz-guide-title">How to read the overlay</h2>

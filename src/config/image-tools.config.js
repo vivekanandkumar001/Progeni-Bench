@@ -562,7 +562,7 @@
       "og-image": "Compose a 1200 by 630 social preview card from an image with a headline, subtitle, dark overlay and an accent bar for Open Graph sharing.",
       "qr-code": "Generate a real QR code for text or a URL with size, quiet zone, foreground and background colours and error-correction level, as PNG or SVG.",
       "qr-decode": "Decode a QR code from a screenshot or photo entirely in your browser, with no upload, and read the exact text or URL it contains.",
-      barcode: "Generate CODE128, EAN-13, EAN-8, CODE39 or UPC-A barcodes as real PNG or SVG images with built-in checksum validation for each symbology.",
+      barcode: "Generate CODE128, EAN-13, EAN-8, CODE39 or UPC-A barcodes as real PNG images with built-in checksum validation for each symbology.",
       "svg-optimizer": "Remove scripts, event handlers and dangerous URLs, validate basic SVG structure, and minify the markup for safer, smaller embedding.",
       placeholder: "Create and download SVG or PNG placeholder images at exact dimensions with custom colours and a label. Free, no signup, generated in your browser.",
       srcset: "Generate several resized WebP, JPEG or PNG widths plus a ready-to-paste srcset and sizes snippet for responsive, faster-loading pages.",
@@ -1388,7 +1388,7 @@
     outputs: ["text"],
     maxFiles: 10,
     howTo: [
-      "Upload SVG files or paste is not required; the tool uses file input.",
+      "Upload SVG files with the file input; pasting is not required.",
       "Bench rejects scripts, foreignObject, inline event handlers and javascript:/data URLs in links.",
       "Choose minification and comment removal.",
       "Download the cleaned SVG. The report shows removed elements and the before/after size."

@@ -289,7 +289,7 @@ function studioBody() {
     </section>
     <section class="tk-start-card tk-start-card--quiet">
       <span class="tk-kicker">Need one file only?</span>
-      <p>Use a single-purpose tool for a one-off crop, convert or compression job.</p>
+      <p>Use a single-purpose tool for a one-off crop, conversion or compression job.</p>
       <a href="/image/resize/">Open Resize Image <span aria-hidden="true">→</span></a>
     </section>
   </aside>
@@ -302,7 +302,7 @@ ${studioQuickAnswer}
     <span class="tk-kicker">Workspace</span>
     <h2>Prepare a consistent batch</h2>
   </div>
-  <p>Static guide below. JavaScript mounts the interactive studio in the same two-pane layout.</p>
+  <p>The guide below explains the workflow. With JavaScript enabled, the interactive studio appears in the same two-pane layout.</p>
 </section>
 <section class="itk-grid itk-studio-static tk-studio-static">
   <div class="itk-panel tk-panel">
